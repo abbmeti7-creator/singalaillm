@@ -7,6 +7,7 @@ const HISTORY_KEY = "signal-ai-conversation-history-v1";
 export interface ActiveConversationSnapshot {
   version: 1;
   conversationId: string;
+  remoteConversationId?: string | null;
   activeFileNames: string[];
   activeFileId: string | null;
   activeFile?: ActivePdfFile | null;
@@ -91,6 +92,7 @@ function parseSnapshot(value: unknown): ActiveConversationSnapshot | null {
   return {
     version: 1,
     conversationId: snapshot.conversationId,
+    remoteConversationId: typeof snapshot.remoteConversationId === "string" ? snapshot.remoteConversationId : null,
     activeFileNames,
     activeFileId,
     activeFile,

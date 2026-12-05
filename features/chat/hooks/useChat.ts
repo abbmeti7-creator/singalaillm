@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { requestMockMessage } from "../services/chat.api";
+import {
+  createConversation,
+  getChatMode,
+  requestChatMessage,
+  requestMockMessage,
+} from "../services/chat.api";
 import { wait } from "../../../lib/abortable-delay";
 import {
   loadActiveConversation,
@@ -14,6 +19,7 @@ import type {
   Message,
   PendingChatRequest,
   ChatRequest,
+  ChatResponse,
 } from "../types/chat.types";
 import type { ActivePdfFile } from "../types/file.types";
 
@@ -38,6 +44,7 @@ function getConversationTitle(messages: Message[], activeFileNames: string[]) {
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [remoteConversationId, setRemoteConversationId] = useState<string | null>(null);
   const [activeFileNames, setActiveFileNames] = useState<string[]>([]);
   const [activeFileId, setActiveFileId] = useState<string | null>(null);
   const [activeFile, setActiveFile] = useState<ActivePdfFile | null>(null);
@@ -51,6 +58,7 @@ export function useChat() {
   const active = useRef<AbortController | null>(null);
   const failed = useRef<PendingChatRequest | null>(null);
   const conversationRef = useRef<string | null>(null);
+  const remoteConversationRef = useRef<string | null>(null);
 
   const restoreSnapshot = useCallback((snapshot: ActiveConversationSnapshot) => {
     const pending = snapshot.pendingRequest;
@@ -62,8 +70,10 @@ export function useChat() {
         ) ? { ...message, status: "failed" as const } : message,
       );
     conversationRef.current = snapshot.conversationId;
+    remoteConversationRef.current = snapshot.remoteConversationId ?? null;
     failed.current = pending;
     setConversationId(snapshot.conversationId);
+    setRemoteConversationId(snapshot.remoteConversationId ?? null);
     setActiveFileNames(snapshot.activeFileNames);
     setActiveFileId(snapshot.activeFile?.id ?? snapshot.activeFileId);
     const file = snapshot.activeFile;
@@ -104,6 +114,7 @@ export function useChat() {
     const snapshot: ActiveConversationSnapshot = {
       version: 1,
       conversationId,
+      remoteConversationId,
       activeFileNames,
       activeFileId,
       activeFile,
@@ -117,6 +128,7 @@ export function useChat() {
   }, [
     isRestoring,
     conversationId,
+    remoteConversationId,
     activeFileNames,
     activeFileId,
     activeFile,
@@ -149,17 +161,41 @@ export function useChat() {
     let assistantId: string | undefined;
 
     try {
-      const response = await requestMockMessage(
-        pending.conversationId,
-        pending.request,
-        { signal: controller.signal, attempt: pending.attempt },
-      );
+      let response: ChatResponse;
+
+      if (getChatMode() === "api") {
+        if (!activeFile || activeFile.status !== "ready" || activeFile.mode !== "api" || !activeFile.id) {
+          throw new Error("برای اتصال چت به سرور، ابتدا باید PDF با حالت API بارگذاری و آماده شده باشد.");
+        }
+
+        let serverConversationId = remoteConversationRef.current;
+        if (!serverConversationId) {
+          const created = await createConversation(activeFile.id, controller.signal);
+          if (controller.signal.aborted) return;
+
+          serverConversationId = created.conversationId;
+          remoteConversationRef.current = serverConversationId;
+          setRemoteConversationId(serverConversationId);
+        }
+
+        response = await requestChatMessage(
+          serverConversationId,
+          pending.request,
+          controller.signal,
+        );
+      } else {
+        response = await requestMockMessage(
+          pending.conversationId,
+          pending.request,
+          { signal: controller.signal, attempt: pending.attempt },
+        );
+      }
 
       if (controller.signal.aborted) return;
 
       setMessages((previous) => previous.map((message) =>
         message.id === pending.request.clientMessageId
-          ? { ...message, status: "sent" }
+          ? { ...message, serverId: response.userMessageId, status: "sent" }
           : message,
       ));
 
@@ -228,7 +264,6 @@ export function useChat() {
   function send(content: string): boolean {
     const trimmed = content.trim();
     if (!trimmed || isRestoring || activeFile?.status !== "ready" || active.current || failed.current) return false;
-
     const currentConversationId = conversationRef.current ?? createId();
 
     if (!conversationRef.current) {
@@ -272,6 +307,7 @@ export function useChat() {
     const snapshot: ActiveConversationSnapshot = {
       version: 1,
       conversationId,
+      remoteConversationId: remoteConversationRef.current,
       activeFileNames,
       activeFileId,
       activeFile,
@@ -307,8 +343,10 @@ export function useChat() {
 
     const nextConversationId = createId();
     conversationRef.current = nextConversationId;
+    remoteConversationRef.current = null;
 
     setConversationId(nextConversationId);
+    setRemoteConversationId(null);
     setActiveFileNames(fileNames);
     setActiveFileId(fileId);
     setActiveFile(null);
@@ -340,6 +378,7 @@ export function useChat() {
   return {
     messages,
     conversationId,
+    remoteConversationId,
     activeFileNames,
     activeFileId,
     activeFile,

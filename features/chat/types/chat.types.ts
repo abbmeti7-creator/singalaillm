@@ -16,6 +16,7 @@ export interface Message {
   role: MessageRole;
   content: string;
   status?: MessageStatus;
+  serverId?: string;
   sources?: Source[];
 }
 

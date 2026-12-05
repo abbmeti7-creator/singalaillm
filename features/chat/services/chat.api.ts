@@ -1,8 +1,10 @@
 import { wait } from "../../../lib/abortable-delay";
-import type { ChatRequest, ChatResponse } from "../types/chat.types";
+import type { ChatRequest, ChatResponse, Source } from "../types/chat.types";
 
-// Local mock only. No PDF is read and no backend or OpenAI call is made.
-// The response envelope follows the proposed API-04 example (backlog p.14).
+export type ChatMode = "mock" | "api";
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+
 const answerParts = [
   "**پاسخ آزمایشی رابط کاربری — از کتاب یا هوش مصنوعی دریافت نشده است.**\n\n",
   "## حل مرحله‌به‌مرحله\n\n",
@@ -19,6 +21,171 @@ const answerParts = [
   "این نمونه صرفاً برای تست نمایش فرمول و مراحل حل است؛ پاسخ واقعی به سؤال شما نیست.",
 ];
 
+type JsonRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): JsonRecord | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as JsonRecord
+    : null;
+}
+
+function unwrapData(payload: JsonRecord): JsonRecord {
+  return asRecord(payload.data) ?? payload;
+}
+
+async function readPayload(response: Response): Promise<JsonRecord> {
+  const body: unknown = await response.json().catch(() => ({}));
+  return asRecord(body) ?? {};
+}
+
+function getApiError(payload: JsonRecord, status: number): string {
+  const nestedError = asRecord(payload.error);
+  const code = typeof nestedError?.code === "string" ? nestedError.code : "";
+  const message = typeof nestedError?.message === "string"
+    ? nestedError.message
+    : typeof payload.message === "string"
+      ? payload.message
+      : "";
+
+  if (code === "FILE_NOT_READY") {
+    return "فایل هنوز آماده نشده است. پس از آماده‌شدن PDF دوباره تلاش کنید.";
+  }
+  if (code === "RATE_LIMITED" || status === 429) {
+    return message || "تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.";
+  }
+  if (status === 401 || status === 403) {
+    return "نشست شما معتبر نیست یا اجازه دسترسی به این گفتگو را ندارید. صفحه را تازه‌سازی کنید.";
+  }
+  if (status === 404) {
+    return "گفتگو یا فایل موردنظر در سرور پیدا نشد.";
+  }
+  if (status === 409) {
+    return message || "درخواست با وضعیت فعلی گفتگو سازگار نیست.";
+  }
+  if (status === 502 || status === 504 || status >= 500) {
+    return "سرور هنگام تولید پاسخ با مشکل مواجه شد. دوباره تلاش کنید.";
+  }
+  if (status === 400) {
+    return message || "اطلاعات ارسالی معتبر نیست.";
+  }
+
+  return message || "ارسال پیام ناموفق بود. دوباره تلاش کنید.";
+}
+
+function parseCitations(value: unknown): Source[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((item): Source[] => {
+    const citation = asRecord(item);
+    if (!citation || typeof citation.section !== "string") return [];
+
+    const page = citation.page;
+    if (page !== undefined && page !== null && typeof page !== "number") return [];
+
+    return [{
+      section: citation.section,
+      ...(page === undefined ? {} : { page }),
+    }];
+  });
+}
+
+function parseChatResponse(
+  payload: JsonRecord,
+  expectedConversationId: string,
+): ChatResponse {
+  const data = unwrapData(payload);
+  const assistant = asRecord(data.assistantMessage);
+
+  if (
+    typeof data.conversationId !== "string" ||
+    data.conversationId !== expectedConversationId ||
+    typeof data.userMessageId !== "string" ||
+    !assistant ||
+    typeof assistant.id !== "string" ||
+    assistant.role !== "assistant" ||
+    assistant.status !== "completed" ||
+    typeof assistant.content !== "string"
+  ) {
+    throw new Error("پاسخ سرویس چت با قرارداد پیشنهادی API-04 مطابقت ندارد.");
+  }
+
+  return {
+    conversationId: data.conversationId,
+    userMessageId: data.userMessageId,
+    assistantMessage: {
+      id: assistant.id,
+      role: "assistant",
+      status: "completed",
+      content: assistant.content,
+      citations: parseCitations(assistant.citations),
+    },
+  };
+}
+
+export function getChatMode(): ChatMode {
+  return process.env.NEXT_PUBLIC_CHAT_MODE === "api" ? "api" : "mock";
+}
+
+export async function createConversation(
+  fileId: string,
+  signal: AbortSignal,
+): Promise<{ conversationId: string; fileId: string }> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/conversations`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileId }),
+    signal,
+  });
+  const payload = await readPayload(response);
+  const data = unwrapData(payload);
+
+  if (!response.ok) {
+    throw new Error(getApiError(payload, response.status));
+  }
+
+  if (
+    typeof data.conversationId !== "string" ||
+    typeof data.fileId !== "string" ||
+    data.fileId !== fileId
+  ) {
+    throw new Error("پاسخ ایجاد گفتگو با قرارداد پیشنهادی API-03 مطابقت ندارد.");
+  }
+
+  return {
+    conversationId: data.conversationId,
+    fileId: data.fileId,
+  };
+}
+
+export async function requestChatMessage(
+  conversationId: string,
+  request: ChatRequest,
+  signal: AbortSignal,
+): Promise<ChatResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: request.content,
+        clientMessageId: request.clientMessageId,
+      }),
+      signal,
+    },
+  );
+  const payload = await readPayload(response);
+
+  if (!response.ok) {
+    throw new Error(getApiError(payload, response.status));
+  }
+
+  return parseChatResponse(payload, conversationId);
+}
+
+// Local mock only. No PDF is read and no backend or OpenAI call is made.
 export async function requestMockMessage(
   conversationId: string,
   request: ChatRequest,
@@ -39,7 +206,7 @@ export async function requestMockMessage(
       role: "assistant",
       status: "completed",
       content: answerParts.join(""),
-      citations: [], // Never invent a source or page number.
+      citations: [],
     },
   };
 }
