@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Signal AI
 
-## Getting Started
+Persian, RTL frontend for the Signals and Systems tutor. Built with Next.js, React, TypeScript, Tailwind CSS, Markdown and KaTeX.
 
-First, run the development server:
+## Run locally
 
-```bash
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Use the existing lockfile rather than updating dependencies during setup.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+npm run lint
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Frontend structure
 
-## Learn More
+- `app/`: layout, page, theme and shared styles.
+- `features/chat/components/`: chat, source references and PDF upload interface.
+- `features/chat/hooks/`: chat lifecycle, retry and PDF status management.
+- `features/chat/services/`: local chat mock, PDF service adapter and session storage.
+- `features/chat/types/`: chat and file data types.
+- `lib/abortable-delay.ts`: shared cancellable delay for local simulation and polling.
 
-To learn more about Next.js, take a look at the following resources:
+## Current limitations
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The default mode is a frontend demo. PDF selection checks the filename, nonempty content and PDF signature, but does not parse, upload or index the document. Chat responses are fixed samples, not answers produced from the PDF. Citations are not fabricated. History is kept in browser session storage, not a backend database.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The PDF service has an optional API adapter for the proposed NestJS endpoints. Do not enable API mode until the team has confirmed and implemented the contract. The maximum PDF size must also be agreed by the team. See `README_FE02.txt` for configuration and local test scenarios, and `README_FE05.txt` for history behavior.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Keep `.env` files, API keys, generated Next.js output and local IDE files out of version control.

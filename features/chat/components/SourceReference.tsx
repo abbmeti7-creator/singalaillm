@@ -63,7 +63,7 @@ export default function SourceReference({
                 {source.section}
               </p>
 
-              {source.page !== undefined && (
+              {typeof source.page === "number" && Number.isInteger(source.page) && source.page > 0 && (
                 <p className="mt-1 text-[11px] opacity-70">
                   صفحه {source.page}
                 </p>

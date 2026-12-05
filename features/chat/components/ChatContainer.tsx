@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import type { ChangeEvent } from "react";
 
 import {
@@ -15,80 +15,77 @@ import {
 import ChatInput from "./ChatInput";
 import ChatError from "./ChatError";
 import MessageList from "./MessageList";
+import PdfUploadCard from "./PdfUploadCard";
 
-import type { Message } from "../types/chat.types";
+import { useChat } from "../hooks/useChat";
+import { usePdfUpload } from "../hooks/usePdfUpload";
 
-const answerParts = [
-  "## حل مرحله‌به‌مرحله\n\n",
-  "### مرحله اول: مشخص کردن سیگنال‌ها\n\n",
-  "ابتدا سیگنال ورودی را با x(t) و پاسخ ضربه سیستم را با h(t) مشخص می‌کنیم.\n\n",
-  "### مرحله دوم: معکوس کردن و انتقال زمانی\n\n",
-  "سیگنال h را نسبت به محور زمان معکوس می‌کنیم و سپس به اندازه t انتقال می‌دهیم.\n\n",
-  String.raw`$$h(t-\tau)$$` + "\n\n",
-  "### مرحله سوم: ضرب دو سیگنال\n\n",
-  "سیگنال ورودی را در سیگنال معکوس و انتقال‌یافته ضرب می‌کنیم:\n\n",
-  String.raw`$$x(\tau)h(t-\tau)$$` + "\n\n",
-  "### مرحله چهارم: محاسبه انتگرال\n\n",
-  "برای به دست آوردن خروجی سیستم، حاصل‌ضرب را نسبت به متغیر τ انتگرال می‌گیریم:\n\n",
-  String.raw`$$y(t)=\int_{-\infty}^{+\infty}x(\tau)h(t-\tau)d\tau$$` + "\n\n",
-  "## جواب نهایی\n\n",
-  "خروجی سیستم خطی و تغییرناپذیر با زمان از رابطه کانولوشن به دست می‌آید:\n\n",
-  String.raw`$$\boxed{y(t)=x(t)\ast h(t)}$$` + "\n\n",
-  "**نکته:** این پاسخ آزمایشی است و هنوز از Backend دریافت نمی‌شود.",
-];
+type Theme = "light" | "dark";
 
-const recentConversations = [
-  "فصل اول درس سیگنال",
-  "فصل دوم درس سیگنال",
-  "کوییز استاد کاظمی",
-  "فصل سوم و چهارم سیگنال",
-];
+function getTheme(): Theme {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function getServerTheme(): Theme {
+  return "light";
+}
+
+// Observe the root theme initialized by the layout script.
+function subscribeTheme(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
 
 export default function ChatContainer() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const {
+    messages,
+    activeFileNames,
+    activeFile,
+    updateActiveFile,
+    conversationId,
+    conversationHistory,
+    openConversation,
+    isLoading,
+    isRestoring,
+    errorMessage,
+    send,
+    retry,
+    reset,
+    startNewConversation,
+  } = useChat();
+
+  const {
+    selectFile,
+    retryUpload,
+    canRetry: canRetryUpload,
+    isUploading,
+    selectionError,
+    resetUploadSelection,
+  } = usePdfUpload({
+    activeFile,
+    isRestoring,
+    onStartNewConversation: startNewConversation,
+    onUpdateActiveFile: updateActiveFile,
+  });
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-
-  useEffect(() => {
-    const saved = localStorage.getItem("signal-ai-theme");
-
-    const initial =
-      saved === "light" || saved === "dark"
-        ? saved
-        : window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light";
-
-    setTheme(initial);
-    document.documentElement.dataset.theme = initial;
-    document.documentElement.style.colorScheme = initial;
-  }, []);
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
   function handleToggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-
-    setTheme(next);
+    const next = getTheme() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
     document.documentElement.style.colorScheme = next;
-
-    localStorage.setItem("signal-ai-theme", next);
+    try {
+      window.localStorage.setItem("signal-ai-theme", next);
+    } catch {
+      // The theme remains active even when storage is unavailable.
+    }
   }
-  const [libraryFiles, setLibraryFiles] = useState<string[]>([]);
-
-  const [failedRequest, setFailedRequest] = useState<{
-    content: string;
-    assistantId: string;
-  } | null>(null);
-
   const chatRef = useRef<HTMLElement | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
   const followRef = useRef(true);
 
-  // Auto scroll
   useEffect(() => {
     if (!followRef.current) return;
 
@@ -104,144 +101,36 @@ export default function ChatContainer() {
     return () => cancelAnimationFrame(frame);
   }, [messages, isLoading, errorMessage]);
 
-  // Clear timer on unmount
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
-
-  // New chat
   function handleNewChat() {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-
-    setMessages([]);
-    setIsLoading(false);
-    setErrorMessage(null);
-    setFailedRequest(null);
+    resetUploadSelection();
+    reset();
     setSidebarOpen(false);
-
     followRef.current = true;
   }
 
-  // Library file selection
   function handleLibrarySelection(
     event: ChangeEvent<HTMLInputElement>
   ) {
-    const files = Array.from(event.target.files ?? []);
+    const file = event.target.files?.[0];
 
-    if (files.length) {
-      setLibraryFiles((previous) => [
-        ...previous,
-        ...files.map((file) => file.name),
-      ]);
+    if (file) {
+      void selectFile(file);
+      followRef.current = true;
     }
 
     event.target.value = "";
   }
 
-  // Mock AI response
-  function runMockRequest(content: string, assistantId: string) {
-    if (isLoading) return;
-
-    setIsLoading(true);
-    setErrorMessage(null);
-
-    timerRef.current = setTimeout(() => {
-      setFailedRequest(null);
-
-      setMessages((previous) => [
-        ...previous,
-        {
-          id: assistantId,
-          role: "assistant",
-          content: "",
-        },
-      ]);
-
-      let index = 0;
-      let currentContent = "";
-
-      function showNextPart() {
-        currentContent += answerParts[index];
-
-        const nextContent = currentContent;
-        index++;
-
-        const isFinished = index >= answerParts.length;
-
-        setMessages((previous) =>
-          previous.map((message) =>
-            message.id === assistantId
-              ? {
-                  ...message,
-                  content: nextContent,
-                  sources: isFinished
-                    ? [
-                        {
-                          section: "منبع آزمایشی — کانولوشن پیوسته",
-                        },
-                        {
-                          section: "منبع آزمایشی — کانولوشن گسسته",
-                        },
-                      ]
-                    : undefined,
-                }
-              : message
-          )
-        );
-
-        if (isFinished) {
-          setIsLoading(false);
-          timerRef.current = null;
-          return;
-        }
-
-        timerRef.current = setTimeout(showNextPart, 450);
-      }
-
-      showNextPart();
-    }, 800);
-  }
-
-  // Send message
-  function handleSend(content: string) {
-    if (!content.trim() || isLoading) return;
-
+  function handleSend(content: string): boolean {
+    if (!send(content)) return false;
     followRef.current = true;
-
-    // Open sidebar after sending first message
     setSidebarOpen(true);
-
-    const userMessage: Message = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: content.trim(),
-    };
-
-    const assistantId = crypto.randomUUID();
-
-    setMessages((previous) => [...previous, userMessage]);
-
-    setFailedRequest(null);
-    setErrorMessage(null);
-
-    runMockRequest(content.trim(), assistantId);
+    return true;
   }
 
-  // Retry
   function handleRetry() {
-    if (!failedRequest || isLoading) return;
-
-    runMockRequest(
-      failedRequest.content,
-      failedRequest.assistantId
-    );
+    followRef.current = true;
+    retry();
   }
 
   return (
@@ -249,7 +138,7 @@ export default function ChatContainer() {
       dir="rtl"
       className="signal-app flex h-dvh w-full overflow-hidden"
     >
-      {/* MOBILE SIDEBAR OVERLAY */}
+
 
       {sidebarOpen && (
         <button
@@ -260,7 +149,6 @@ export default function ChatContainer() {
         />
       )}
 
-      {/* SIDEBAR */}
 
       {sidebarOpen && (
         <aside className="signal-sidebar relative z-20 flex h-full w-[270px] shrink-0 flex-col px-5 py-6 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:w-[min(270px,84vw)]">
@@ -279,6 +167,7 @@ export default function ChatContainer() {
             <button
               type="button"
               onClick={handleNewChat}
+              disabled={isUploading || isRestoring}
               className="signal-sidebar-action"
             >
               <MessageCirclePlus size={23} />
@@ -288,6 +177,7 @@ export default function ChatContainer() {
             <button
               type="button"
               onClick={() => libraryInputRef.current?.click()}
+              disabled={isUploading || isRestoring}
               className="signal-sidebar-action"
             >
               <SquarePlus size={23} />
@@ -296,14 +186,14 @@ export default function ChatContainer() {
 
           </nav>
 
-          {/* LIBRARY FILES */}
 
-          {libraryFiles.length > 0 && (
+          {activeFileNames.length > 0 && (
             <div className="mt-4 flex flex-col gap-2">
-              {libraryFiles.map((file, index) => (
+              {activeFileNames.map((file, index) => (
                 <p
                   key={`${file}-${index}`}
                   className="truncate text-xs"
+                  title={file}
                 >
                   {file}
                 </p>
@@ -311,31 +201,50 @@ export default function ChatContainer() {
             </div>
           )}
 
-          {/* CONVERSATION HISTORY */}
 
-          <div className="mt-8">
-
-            <h3 className="signal-history-heading">
+          <div className="mt-8 flex min-h-0 flex-1 flex-col">
+            <h3 className="signal-history-heading shrink-0">
               گفت و گو ها
             </h3>
 
-            <div className="mt-3 flex flex-col gap-2">
-              {recentConversations.map((title) => (
-                <p
-                  key={title}
-                  className="signal-history-item"
+            <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-y-auto">
+              {conversationHistory.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isRestoring || isUploading || activeFile?.status === "processing" || activeFile?.status === "uploading"}
+                  onClick={() => {
+                    if (item.id === conversationId) return;
+                    resetUploadSelection();
+                    followRef.current = true;
+                    openConversation(item.id);
+                  }}
+                  className={`signal-history-item w-full shrink-0 truncate text-right hover:opacity-70${
+                    item.id === conversationId ? " font-semibold" : ""
+                  }`}
+                  title={item.title}
+                  aria-current={item.id === conversationId ? "page" : undefined}
                 >
-                  {title}
-                </p>
+                  {item.title}
+                </button>
               ))}
             </div>
+          </div>
 
+          <div className="mt-auto flex items-center justify-start pt-5">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="signal-theme-icon"
+              aria-label={theme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}
+            >
+              {theme === "dark" ? <Moon size={22} /> : <Sun size={22} />}
+            </button>
           </div>
 
         </aside>
       )}
 
-      {/* MAIN CONTENT */}
 
       <div className="signal-main relative flex min-w-0 flex-1 flex-col">
 
@@ -343,12 +252,11 @@ export default function ChatContainer() {
           ref={libraryInputRef}
           type="file"
           accept=".pdf,application/pdf"
-          multiple
+          aria-label="انتخاب فایل PDF"
           className="hidden"
           onChange={handleLibrarySelection}
         />
 
-        {/* COLLAPSED SIDEBAR */}
 
         {!sidebarOpen && (
           <div className="signal-collapsed-rail">
@@ -365,6 +273,7 @@ export default function ChatContainer() {
               type="button"
               title="گفت و گوی جدید"
               onClick={handleNewChat}
+              disabled={isUploading || isRestoring}
             >
               <MessageCirclePlus size={24} />
             </button>
@@ -373,16 +282,34 @@ export default function ChatContainer() {
               type="button"
               title="جزوه ها"
               onClick={() => libraryInputRef.current?.click()}
+              disabled={isUploading || isRestoring}
             >
               <SquarePlus size={24} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="signal-theme-icon"
+              aria-label={theme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}
+            >
+              {theme === "dark" ? <Moon size={22} /> : <Sun size={22} />}
             </button>
 
           </div>
         )}
 
-        {/* WELCOME SCREEN */}
 
-        {messages.length === 0 ? (
+        {isRestoring ? (
+          <section
+            className="signal-welcome flex min-h-0 flex-1 items-center justify-center px-5"
+            aria-busy="true"
+          >
+            <p role="status" className="text-sm text-[var(--muted)]">
+              در حال بازیابی گفت‌وگو...
+            </p>
+          </section>
+        ) : messages.length === 0 ? (
 
           <section className="signal-welcome flex min-h-0 flex-1 items-center justify-center px-5">
 
@@ -393,10 +320,24 @@ export default function ChatContainer() {
               </h1>
 
               <div className="w-full max-w-[650px]">
+                <PdfUploadCard
+                  file={activeFile}
+                  selectionError={selectionError}
+                  isUploading={isUploading}
+                  canRetry={canRetryUpload}
+                  onChooseFile={() => libraryInputRef.current?.click()}
+                  onRetry={() => void retryUpload()}
+                />
+              </div>
+
+              <div className="w-full max-w-[650px]">
                 <ChatInput
+                  key={conversationId ?? "new"}
                   variant="welcome"
                   onSend={handleSend}
-                  disabled={isLoading}
+                  onPickFile={() => libraryInputRef.current?.click()}
+                  disabled={isLoading || isRestoring || isUploading}
+                  canSendMessage={activeFile?.status === "ready"}
                 />
               </div>
 
@@ -407,7 +348,7 @@ export default function ChatContainer() {
         ) : (
 
           <>
-            {/* MESSAGES */}
+
 
             <section
               ref={chatRef}
@@ -434,6 +375,16 @@ export default function ChatContainer() {
             >
 
               <div className="mx-auto w-full max-w-[760px] px-5 pt-6 pb-4">
+
+                <PdfUploadCard
+                  file={activeFile}
+                  selectionError={selectionError}
+                  isUploading={isUploading}
+                  canRetry={canRetryUpload}
+                  onChooseFile={() => libraryInputRef.current?.click()}
+                  onRetry={() => void retryUpload()}
+                  compact
+                />
 
                 <MessageList messages={messages} />
 
@@ -462,15 +413,17 @@ export default function ChatContainer() {
 
             </section>
 
-            {/* BOTTOM INPUT */}
 
             <footer className="signal-chat-footer shrink-0 px-4 pb-4 pt-2">
 
               <div className="mx-auto w-full max-w-[760px]">
                 <ChatInput
+                  key={conversationId ?? "new"}
                   variant="conversation"
                   onSend={handleSend}
-                  disabled={isLoading || !!errorMessage}
+                  onPickFile={() => libraryInputRef.current?.click()}
+                  disabled={isLoading || !!errorMessage || isUploading}
+                  canSendMessage={activeFile?.status === "ready"}
                 />
               </div>
 

@@ -1,18 +1,18 @@
-
 "use client";
 
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import type { CSSProperties, ChangeEvent } from "react";
+import type { CSSProperties } from "react";
 import {
   ArrowUp,
   Paperclip,
   Mic,
-  X,
 } from "lucide-react";
 
 interface ChatInputProps {
-  onSend: (content: string) => void;
+  onSend: (content: string) => boolean;
+  onPickFile: () => void;
   disabled?: boolean;
+  canSendMessage?: boolean;
   variant?: "welcome" | "conversation";
 }
 
@@ -30,44 +30,25 @@ interface SpeechRecognitionInstance {
   stop: () => void;
 }
 
-type SpeechRecognitionConstructor =
-  new () => SpeechRecognitionInstance;
+type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
 export default function ChatInput({
   onSend,
+  onPickFile,
   disabled = false,
+  canSendMessage = true,
   variant = "welcome",
 }: ChatInputProps) {
   const [message, setMessage] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
   const [isListening, setIsListening] = useState(false);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const recognitionRef =
-    useRef<SpeechRecognitionInstance | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   useEffect(() => {
     return () => {
       recognitionRef.current?.stop();
     };
   }, []);
-
-  function handleFileChange(
-    event: ChangeEvent<HTMLInputElement>
-  ) {
-    const selected = Array.from(event.target.files ?? []);
-
-    setFiles((previous) => [...previous, ...selected]);
-
-    event.target.value = "";
-  }
-
-  function removeFile(index: number) {
-    setFiles((previous) =>
-      previous.filter((_, i) => i !== index)
-    );
-  }
 
   function handleVoice() {
     if (recognitionRef.current) {
@@ -86,12 +67,9 @@ export default function ChatInput({
       browserWindow.SpeechRecognition ??
       browserWindow.webkitSpeechRecognition;
 
-    if (!Recognition) {
-      return;
-    }
+    if (!Recognition) return;
 
     const recognition = new Recognition();
-
     recognition.lang = "fa-IR";
     recognition.interimResults = false;
 
@@ -101,7 +79,7 @@ export default function ChatInput({
         .join(" ");
 
       setMessage((previous) =>
-        [previous, transcript].filter(Boolean).join(" ")
+        [previous, transcript].filter(Boolean).join(" "),
       );
     };
 
@@ -122,32 +100,15 @@ export default function ChatInput({
 
   function handleSend() {
     const text = message.trim();
-
-    const fileNames = files
-      .map((file) => file.name)
-      .join("، ");
-
-    const content = [
-      text,
-      files.length ? `فایل‌های پیوست‌شده: ${fileNames}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-
-    if (!content || disabled) return;
+    if (!text || disabled || !canSendMessage) return;
 
     recognitionRef.current?.stop();
     recognitionRef.current = null;
     setIsListening(false);
 
-    onSend(content);
-
-    setMessage("");
-    setFiles([]);
+    if (onSend(text)) setMessage("");
   }
 
-  // Keep both composer variants consistent. Layout is independent of
-  // the old signal-composer and signal-textarea CSS classes.
   useLayoutEffect(() => {
     const textarea = chatTextareaRef.current;
     if (!textarea) return;
@@ -193,7 +154,7 @@ export default function ChatInput({
     color: "var(--accent, #8280ff)",
     cursor: disabled ? "not-allowed" : "pointer",
   };
-  const canSend = !disabled && (message.trim().length > 0 || files.length > 0);
+  const canSend = !disabled && canSendMessage && message.trim().length > 0;
 
   return (
     <form
@@ -219,23 +180,12 @@ export default function ChatInput({
         boxSizing: "border-box",
       }}
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf,application/pdf"
-        multiple
-        hidden
-        disabled={disabled}
-        onChange={handleFileChange}
-        style={{ display: "none" }}
-      />
-
       <button
         type="button"
-        aria-label="پیوست فایل"
-        title="پیوست فایل"
+        aria-label="انتخاب جزوه PDF"
+        title="انتخاب جزوه PDF"
         disabled={disabled}
-        onClick={() => fileInputRef.current?.click()}
+        onClick={onPickFile}
         style={circle}
       >
         <Paperclip size={21} />
@@ -254,25 +204,9 @@ export default function ChatInput({
           background: "var(--composer-bg, #eee8ff)",
           color: "var(--app-fg, #2840be)",
           overflow: "hidden",
+          opacity: canSendMessage ? 1 : 0.72,
         }}
       >
-        {files.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 8px 0", maxHeight: 168, overflowY: "auto" }}>
-            {files.map((file, index) => (
-              <div
-                key={`${file.name}-${index}`}
-                title={file.name}
-                style={{ position: "relative", display: "flex", flexDirection: "column", justifyContent: "space-between", width: 76, height: 76, flexShrink: 0, padding: 7, boxSizing: "border-box", border, borderRadius: 20, background: "var(--attachment-bg, #e9e3ff)", fontSize: 10 }}
-              >
-                <span dir="ltr" style={{ textAlign: "right" }}>PDF</span>
-                <span style={{ overflow: "hidden", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: "13px" }}>{file.name}</span>
-                <button type="button" disabled={disabled} aria-label={`حذف ${file.name}`} onClick={() => removeFile(index)} style={{ position: "absolute", left: 5, top: 5, display: "grid", placeItems: "center", padding: 0, width: 15, height: 15, border: 0, borderRadius: "50%", background: "var(--accent, #8280ff)", color: "white", cursor: disabled ? "not-allowed" : "pointer" }}>
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
         <textarea
           ref={chatTextareaRef}
           dir="rtl"
@@ -286,7 +220,8 @@ export default function ChatInput({
           }}
           rows={1}
           aria-label="متن سؤال"
-          disabled={disabled}
+          placeholder={canSendMessage ? "سؤالت را درباره جزوه بنویس..." : "ابتدا یک فایل PDF آماده کنید"}
+          disabled={disabled || !canSendMessage}
           style={{
             display: "block",
             width: "100%",
@@ -319,7 +254,7 @@ export default function ChatInput({
         aria-label="ورودی صوتی"
         aria-pressed={isListening}
         onClick={handleVoice}
-        disabled={disabled}
+        disabled={disabled || !canSendMessage}
         style={{ ...circle, background: isListening ? "rgba(130, 128, 255, .2)" : "transparent" }}
       >
         <Mic size={21} />
@@ -334,7 +269,7 @@ export default function ChatInput({
           ...circle,
           background: "light-dark(#2840be, #303e98)",
           color: "light-dark(#e9e3ff, #adaaf4)",
-          opacity: 1,
+          opacity: canSend ? 1 : 0.45,
           cursor: canSend ? "pointer" : "not-allowed",
         }}
       >

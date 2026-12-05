@@ -1,14 +1,12 @@
-
 import MessageContent from "./MessageContent";
 import SourceReference from "./SourceReference";
-
 import type { Message } from "../types/chat.types";
 
 interface AIMessageProps {
   message: Message;
 }
 
-export default function AIMessage({
+export function AIMessage({
   message,
 }: AIMessageProps) {
   return (
@@ -30,3 +28,5 @@ export default function AIMessage({
     </article>
   );
 }
+
+export default AIMessage;

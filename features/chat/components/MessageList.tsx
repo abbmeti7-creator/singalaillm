@@ -1,5 +1,5 @@
-import UserMessage from "./UserMessage";
-import AIMessage from "./AIMessage";
+import { UserMessage } from "./UserMessage";
+import { AIMessage } from "./AIMessage";
 import type { Message } from "../types/chat.types";
 
 export default function MessageList({
@@ -14,6 +14,7 @@ export default function MessageList({
           <UserMessage
             key={message.id}
             content={message.content}
+            status={message.status}
           />
         ) : (
           <AIMessage
