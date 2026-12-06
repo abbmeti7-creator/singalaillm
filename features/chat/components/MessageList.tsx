@@ -4,8 +4,12 @@ import type { Message } from "../types/chat.types";
 
 export default function MessageList({
   messages,
+  onResolve,
+  resolveDisabled,
 }: {
   messages: Message[];
+  onResolve?: (content: string) => boolean;
+  resolveDisabled?: boolean;
 }) {
   return (
     <div className="space-y-8">
@@ -20,6 +24,8 @@ export default function MessageList({
           <AIMessage
             key={message.id}
             message={message}
+            onResolve={onResolve}
+            resolveDisabled={resolveDisabled}
           />
         )
       )}

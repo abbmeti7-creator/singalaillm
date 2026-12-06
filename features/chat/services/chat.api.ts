@@ -1,10 +1,22 @@
+import { mockExerciseAnswer } from "../../plots/signal-exercise";
 import { wait } from "../../../lib/abortable-delay";
 import type { ChatRequest, ChatResponse, Source } from "../types/chat.types";
 
 export type ChatMode = "mock" | "api";
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+function getApiBaseUrl(): string {
+  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL
+    ?.trim()
+    .replace(/\/+$/, "");
 
+  if (!baseUrl) {
+    throw new Error(
+      "آدرس Backend تنظیم نشده است. مقدار NEXT_PUBLIC_API_BASE_URL را در فایل .env.local مشخص کنید."
+    );
+  }
+
+  return baseUrl;
+}
 const answerParts = [
   "**پاسخ آزمایشی رابط کاربری — از کتاب یا هوش مصنوعی دریافت نشده است.**\n\n",
   "## حل مرحله‌به‌مرحله\n\n",
@@ -88,7 +100,22 @@ function parseCitations(value: unknown): Source[] {
     }];
   });
 }
+async function fetchApi(
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error;
+    }
 
+    throw new Error(
+      "ارتباط با سرور برقرار نشد. آدرس API و در دسترس بودن Backend را بررسی کنید."
+    );
+  }
+}
 function parseChatResponse(
   payload: JsonRecord,
   expectedConversationId: string,
@@ -130,7 +157,7 @@ export async function createConversation(
   fileId: string,
   signal: AbortSignal,
 ): Promise<{ conversationId: string; fileId: string }> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/conversations`, {
+  const response = await fetchApi(`${getApiBaseUrl()}/api/v1/conversations`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -163,8 +190,8 @@ export async function requestChatMessage(
   request: ChatRequest,
   signal: AbortSignal,
 ): Promise<ChatResponse> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+  const response = await fetchApi(
+    `${getApiBaseUrl()}/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
     {
       method: "POST",
       credentials: "include",
@@ -193,10 +220,70 @@ export async function requestMockMessage(
 ): Promise<ChatResponse> {
   await wait(800, options.signal);
 
+  const exerciseAnswer = mockExerciseAnswer(request.content);
+  if (exerciseAnswer !== null) {
+    return {
+      conversationId,
+      userMessageId: request.clientMessageId,
+      assistantMessage: {
+        id: `mock-assistant-${request.clientMessageId}`,
+        role: "assistant",
+        status: "completed",
+        content: exerciseAnswer,
+        citations: [],
+      },
+    };
+  }
+
   // Explicit local QA trigger: first attempt fails, Retry succeeds.
   if (request.content.trim() === "[test-error]" && options.attempt === 0) {
     throw new Error("خطای آزمایشی دریافت پاسخ. برای بررسی Retry دوباره تلاش کنید.");
   }
+
+if (request.content.trim() === "[test-plot]") {
+  const plotContent = [
+    "نمودارهای زیر با داده‌های آزمایشی ساخته شده‌اند.",
+    "```signal-plot",
+    JSON.stringify({
+      kind: "continuous",
+      title: "موج سینوسی آزمایشی",
+      samples: Array.from({ length: 81 }, (_, index) => {
+        const x = -4 + index * 0.1;
+        return { x, y: Math.sin(x * Math.PI) };
+      }),
+    }, null, 2),
+    "```",
+    "```signal-plot",
+    JSON.stringify({
+      kind: "discrete",
+      title: "دنباله گسسته آزمایشی",
+      samples: [
+        { x: -3, y: -1 },
+        { x: -2, y: -0.5 },
+        { x: -1, y: 0.5 },
+        { x: 0, y: 1 },
+        { x: 1, y: 0.5 },
+        { x: 2, y: -0.5 },
+        { x: 3, y: -1 },
+      ],
+    }, null, 2),
+    "```",
+    "این نمودارها صرفاً برای تست رابط کاربری هستند.",
+  ].join("\n\n");
+
+  return {
+    conversationId,
+    userMessageId: request.clientMessageId,
+    assistantMessage: {
+      id: `mock-assistant-${request.clientMessageId}`,
+      role: "assistant",
+      status: "completed",
+      content: plotContent,
+      citations: [],
+    },
+  };
+}
+
 
   return {
     conversationId,

@@ -1,26 +1,43 @@
 import MessageContent from "./MessageContent";
 import SourceReference from "./SourceReference";
+import SignalPlot from "../../plots/components/SignalPlot";
+import SignalExerciseForm from "../../plots/components/SignalExerciseForm";
+import { getPlotExercise } from "../../plots/signal-exercise";
+import { parseSignalPlotBlocks } from "../../plots/parse-signal-plot-blocks";
 import type { Message } from "../types/chat.types";
 
 interface AIMessageProps {
   message: Message;
+  onResolve?: (content: string) => boolean;
+  resolveDisabled?: boolean;
 }
 
-export function AIMessage({
-  message,
-}: AIMessageProps) {
+export function AIMessage({ message, onResolve, resolveDisabled }: AIMessageProps) {
+  const segments = parseSignalPlotBlocks(message.content);
+
   return (
     <article
       dir="rtl"
-      className="
-        w-full
-        min-w-0
-        text-right
-        text-[var(--app-fg)]
-      "
+      className="w-full min-w-0 text-right text-[var(--app-fg)]"
       aria-label="پاسخ دستیار هوشمند"
     >
-      <MessageContent content={message.content} />
+      {segments.map((segment, index) => {
+        if (segment.type === "plot") {
+          const exercise = getPlotExercise(segment.data);
+          return (
+            <div key={`plot-${index}`} className="min-w-0">
+              <SignalPlot data={segment.data} />
+              {exercise && onResolve && message.status !== "streaming" && (
+                <SignalExerciseForm exercise={exercise} onResolve={onResolve} disabled={resolveDisabled} />
+              )}
+            </div>
+          );
+        }
+
+        return segment.content.trim() ? (
+          <MessageContent key={`markdown-${index}`} content={segment.content} />
+        ) : null;
+      })}
 
       {message.sources && message.sources.length > 0 && (
         <SourceReference sources={message.sources} />

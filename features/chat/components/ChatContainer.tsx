@@ -386,7 +386,11 @@ export default function ChatContainer() {
                   compact
                 />
 
-                <MessageList messages={messages} />
+                <MessageList
+                  messages={messages}
+                  onResolve={process.env.NEXT_PUBLIC_CHAT_MODE !== "api" ? handleSend : undefined}
+                  resolveDisabled={isLoading || isRestoring || isUploading || !!errorMessage || activeFile?.status !== "ready"}
+                />
 
                 {errorMessage && (
                   <ChatError

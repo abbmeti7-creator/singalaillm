@@ -67,7 +67,12 @@ async function readResponse(response: Response): Promise<Record<string, unknown>
 }
 
 function getApiError(payload: Record<string, unknown>, status: number): string {
+  const error = payload.error;
+  if (error && typeof error === "object" && "message" in error
+    && typeof error.message === "string") return error.message;
   if (typeof payload.message === "string") return payload.message;
+  if (status === 404) return "فایل در سرور یافت نشد. در صورت نیاز PDF را دوباره انتخاب کنید.";
+  if (status === 409) return "وضعیت فعلی فایل اجازه پردازش مجدد را نمی‌دهد.";
   if (status === 400) return "فایل ارسالی معتبر نیست.";
   if (status === 413) {
     const maxBytes = getMaxPdfSizeBytes();
@@ -178,7 +183,7 @@ export async function getPdfStatus(
     throw new Error(getApiError(payload, response.status));
   }
 
-  if (typeof payload.status !== "string") {
+  if (payload.fileId !== fileId || typeof payload.status !== "string") {
     throw new Error("پاسخ سرویس وضعیت فایل با قرارداد API-02 مطابقت ندارد.");
   }
 
@@ -195,3 +200,36 @@ export async function getPdfStatus(
   };
 }
 
+// Recover the existing server file; only request Retry if the server says failed.
+export async function retryPdfProcessing(
+  fileId: string,
+  signal: AbortSignal,
+): Promise<UploadPdfResult> {
+  if (getFileUploadMode() !== "api") {
+    throw new Error("پردازش مجدد سرور فقط در حالت API در دسترس است.");
+  }
+  const current = await getPdfStatus(fileId, signal);
+  if (current.status !== "failed") {
+    return { fileId, fileName: current.fileName, status: current.status, mode: "api" };
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/v1/files/${encodeURIComponent(fileId)}/retry`,
+    { method: "POST", credentials: "include", signal },
+  );
+  const payload = await readResponse(response);
+
+  // Another request may already have restarted the file.
+  if (response.status === 409) {
+    const latest = await getPdfStatus(fileId, signal);
+    if (latest.status !== "failed") {
+      return { fileId, fileName: latest.fileName, status: latest.status, mode: "api" };
+    }
+  }
+  if (!response.ok) throw new Error(getApiError(payload, response.status));
+  if (payload.fileId !== fileId || typeof payload.fileName !== "string"
+    || (payload.status !== "processing" && payload.status !== "ready")) {
+    throw new Error("پاسخ پردازش مجدد فایل با قرارداد سرور مطابقت ندارد.");
+  }
+  return { fileId, fileName: payload.fileName, status: payload.status, mode: "api" };
+}

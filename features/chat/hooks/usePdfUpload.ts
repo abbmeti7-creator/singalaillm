@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getFileUploadMode,
   getPdfStatus,
+  retryPdfProcessing,
   uploadPdf,
   validatePdfFile,
 } from "../services/files.api";
@@ -58,7 +59,7 @@ export function usePdfUpload({
       }
 
       if (status.status === "failed") {
-        throw new Error(status.errorMessage || "آماده‌سازی PDF ناموفق بود. فایل را دوباره بارگذاری کنید.");
+        throw new Error(status.errorMessage || "آماده‌سازی PDF ناموفق بود. دوباره تلاش کنید.");
       }
     }
 
@@ -141,6 +142,49 @@ export function usePdfUpload({
 
   const retryUpload = useCallback(async () => {
     if (isRestoring || controllerRef.current || activeFile?.status !== "failed") return;
+    if (activeFile.mode !== getFileUploadMode()) {
+      setSelectionError("حالت بارگذاری تغییر کرده است. PDF را دوباره انتخاب کنید.");
+      return;
+    }
+
+    if (activeFile.mode === "api" && activeFile.id) {
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      setSelectionError(null);
+      let record: ActivePdfFile = {
+        ...activeFile,
+        status: "processing",
+        errorMessage: undefined,
+        updatedAt: Date.now(),
+      };
+      updateFile(record);
+      try {
+        const result = await retryPdfProcessing(activeFile.id, controller.signal);
+        if (controller.signal.aborted) return;
+        record = {
+          ...record,
+          name: result.fileName || record.name,
+          status: result.status,
+          updatedAt: Date.now(),
+        };
+        updateFile(record);
+        if (result.status === "processing") {
+          await pollUntilReady(result.fileId, record, controller.signal);
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        updateFile({
+          ...record,
+          status: "failed",
+          errorMessage: error instanceof Error ? error.message : "پردازش مجدد فایل ناموفق بود.",
+          updatedAt: Date.now(),
+        });
+      } finally {
+        if (controllerRef.current === controller) controllerRef.current = null;
+      }
+      return;
+    }
+
     const file = selectedFile;
     if (!file || file.name !== activeFile.name || file.size !== activeFile.size) {
       setSelectionError("برای تلاش مجدد، فایل PDF را دوباره انتخاب کنید.");
@@ -148,7 +192,7 @@ export function usePdfUpload({
     }
 
     await runUpload(file, false);
-  }, [activeFile, isRestoring, runUpload, selectedFile]);
+  }, [activeFile, isRestoring, pollUntilReady, runUpload, selectedFile, updateFile]);
 
   // Resume processing for restored files only; a live upload owns its controller.
   useEffect(() => {
@@ -198,8 +242,10 @@ export function usePdfUpload({
   return {
     selectFile,
     retryUpload,
-    canRetry: activeFile?.status === "failed" && selectedFile !== null
-      && selectedFile.name === activeFile.name && selectedFile.size === activeFile.size,
+    canRetry: activeFile?.status === "failed" && activeFile.mode === getFileUploadMode()
+      && ((activeFile.mode === "api" && !!activeFile.id)
+        || (selectedFile !== null && selectedFile.name === activeFile.name
+          && selectedFile.size === activeFile.size)),
     isUploading,
     selectionError,
     resetUploadSelection,
