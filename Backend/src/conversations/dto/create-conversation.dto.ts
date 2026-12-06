@@ -1,0 +1,12 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsUUID } from 'class-validator';
+
+export class CreateConversationDto {
+  @ApiProperty({
+    format: 'uuid',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'ID of a ready PDF file owned by the current session',
+  })
+  @IsUUID('4')
+  fileId!: string;
+}
