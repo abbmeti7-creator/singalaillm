@@ -1,0 +1,147 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Queue } from 'bullmq';
+import { createHash, randomUUID } from 'crypto';
+import { Repository } from 'typeorm';
+import { AppError } from '../common/errors/app.error';
+import { ErrorCode } from '../common/errors/error-codes.enum';
+import { FileEntity, FileStatus } from '../database/entities/file.entity';
+import {
+  STORAGE_SERVICE,
+  type StorageService,
+} from '../storage/storage.interface';
+import { FileStatusResponseDto } from './dto/file-status-response.dto';
+import { UploadFileResponseDto } from './dto/upload-file-response.dto';
+import { FileProcessingJobData } from './file-processing.processor';
+import { PdfValidator } from './pdf.validator';
+
+export const FILE_PROCESSING_QUEUE = 'file-processing';
+
+@Injectable()
+export class FilesService {
+  constructor(
+    @InjectRepository(FileEntity)
+    private readonly fileRepo: Repository<FileEntity>,
+    @Inject(STORAGE_SERVICE)
+    private readonly storageService: StorageService,
+    @InjectQueue(FILE_PROCESSING_QUEUE)
+    private readonly fileQueue: Queue<FileProcessingJobData>,
+    private readonly pdfValidator: PdfValidator,
+  ) {}
+
+  async uploadFile(
+    sessionId: string,
+    file: Express.Multer.File | undefined,
+  ): Promise<UploadFileResponseDto> {
+    this.pdfValidator.validate(file);
+    const validFile = file!;
+
+    const sha256 = createHash('sha256').update(validFile.buffer).digest('hex');
+    const storageKey = `${randomUUID()}.pdf`;
+    const originalName = (validFile.originalname || 'document.pdf')
+      .trim()
+      .slice(0, 255);
+
+    await this.storageService.save(storageKey, validFile.buffer);
+
+    const entity = this.fileRepo.create({
+      sessionId,
+      originalName,
+      mimeType: validFile.mimetype || 'application/pdf',
+      sizeBytes: validFile.buffer.length,
+      sha256,
+      storageKey,
+      status: FileStatus.PROCESSING,
+      errorMessage: null,
+    });
+
+    const saved = await this.fileRepo.save(entity);
+    await this.enqueueProcessing(saved.id);
+
+    return {
+      fileId: saved.id,
+      fileName: saved.originalName,
+      status: saved.status,
+    };
+  }
+
+  async getFileStatus(
+    sessionId: string,
+    fileId: string,
+  ): Promise<FileStatusResponseDto> {
+    const file = await this.fileRepo.findOne({
+      where: { id: fileId, sessionId },
+    });
+
+    if (!file) {
+      throw new AppError(
+        ErrorCode.FILE_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'فایل درخواستی یافت نشد.',
+      );
+    }
+
+    return {
+      fileId: file.id,
+      fileName: file.originalName,
+      status: file.status,
+      errorMessage: file.errorMessage,
+      sizeBytes: file.sizeBytes,
+      createdAt: file.createdAt.toISOString(),
+    };
+  }
+
+  async retryFile(
+    sessionId: string,
+    fileId: string,
+  ): Promise<UploadFileResponseDto> {
+    const file = await this.fileRepo.findOne({
+      where: { id: fileId, sessionId },
+    });
+
+    if (!file) {
+      throw new AppError(
+        ErrorCode.FILE_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'فایل درخواستی یافت نشد.',
+      );
+    }
+
+    if (file.status !== FileStatus.FAILED) {
+      throw new AppError(
+        ErrorCode.FILE_NOT_READY,
+        HttpStatus.CONFLICT,
+        'تنها فایل‌های ناموفق قابل پردازش مجدد هستند.',
+      );
+    }
+
+    file.status = FileStatus.PROCESSING;
+    file.errorMessage = null;
+    await this.fileRepo.save(file);
+
+    await this.enqueueProcessing(file.id);
+
+    return {
+      fileId: file.id,
+      fileName: file.originalName,
+      status: file.status,
+    };
+  }
+
+  private async enqueueProcessing(fileId: string): Promise<void> {
+    await this.fileQueue.add(
+      'process-pdf',
+      { fileId },
+      {
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 2000,
+        },
+        removeOnComplete: 100,
+        removeOnFail: 100,
+      },
+    );
+  }
+}

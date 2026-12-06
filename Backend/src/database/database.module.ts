@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { SessionEntity } from './entities/session.entity';
+import { FileEntity } from './entities/file.entity';
+import { ConversationEntity } from './entities/conversation.entity';
+import { MessageEntity } from './entities/message.entity';
+
+@Module({
+  imports: [
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        host: configService.getOrThrow<string>('db.host'),
+        port: configService.getOrThrow<number>('db.port'),
+        username: configService.getOrThrow<string>('db.user'),
+        password: configService.getOrThrow<string>('db.password'),
+        database: configService.getOrThrow<string>('db.name'),
+        synchronize: false,
+        entities: [
+          SessionEntity,
+          FileEntity,
+          ConversationEntity,
+          MessageEntity,
+        ],
+        migrations: [__dirname + '/migrations/*{.ts,.js}'],
+      }),
+    }),
+  ],
+})
+export class DatabaseModule {}
