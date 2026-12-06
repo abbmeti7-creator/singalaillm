@@ -12,6 +12,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { configuration } from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
+import { ConversationsModule } from './conversations/conversations.module';
 import { DatabaseModule } from './database/database.module';
 import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
@@ -53,6 +54,7 @@ import { SessionsModule } from './sessions/sessions.module';
     SessionsModule,
     HealthModule,
     FilesModule,
+    ConversationsModule,
   ],
   providers: [
     {
