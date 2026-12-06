@@ -13,14 +13,14 @@
 | T4.2 | `AiProvider`, `tutor-v1` prompt, `OpenAiProvider`, `MockAiProvider`, `AiModule` | implementer | `src/ai/ai-provider.interface.ts, src/ai/prompts/tutor.prompt.ts, src/ai/providers/openai.provider.ts, src/ai/providers/mock-ai.provider.ts, src/ai/ai.module.ts` | T1, T3 | R11, R12 | done |
 | T5 | Anonymous `SessionsModule`, signed cookie middleware, and `SessionThrottlerGuard` | implementer | `src/sessions/sessions.module.ts, src/sessions/sessions.service.ts, src/sessions/session.middleware.ts, src/sessions/session-throttler.guard.ts` | T2.1, T3 | R3, R5 | done |
 | T6 | `HealthModule` (DB + Redis health check) | implementer | `src/health/health.module.ts, src/health/health.controller.ts` | T2.1 | R1 | done |
-| T7 | Core Domain Modules — Files & Conversations | (parent: no agent) | `src/files/files.module.ts, src/files/files.controller.ts, src/files/files.service.ts, src/files/pdf.validator.ts, src/files/file-processing.processor.ts, src/files/dto/upload-file-response.dto.ts, src/files/dto/file-status-response.dto.ts, src/conversations/conversations.module.ts, src/conversations/conversations.controller.ts, src/conversations/conversations.service.ts, src/conversations/dto/create-conversation.dto.ts, src/conversations/dto/conversation-response.dto.ts, src/conversations/dto/send-message.dto.ts, src/conversations/dto/send-message-response.dto.ts, src/conversations/dto/list-messages-query.dto.ts, src/conversations/dto/list-messages-response.dto.ts` | T2.2, T3, T4, T5 | R6, R7, R8, R9, R10, R11, R13, R14 | in-progress |
+| T7 | Core Domain Modules — Files & Conversations | (parent: no agent) | `src/files/files.module.ts, src/files/files.controller.ts, src/files/files.service.ts, src/files/pdf.validator.ts, src/files/file-processing.processor.ts, src/files/dto/upload-file-response.dto.ts, src/files/dto/file-status-response.dto.ts, src/conversations/conversations.module.ts, src/conversations/conversations.controller.ts, src/conversations/conversations.service.ts, src/conversations/dto/create-conversation.dto.ts, src/conversations/dto/conversation-response.dto.ts, src/conversations/dto/send-message.dto.ts, src/conversations/dto/send-message-response.dto.ts, src/conversations/dto/list-messages-query.dto.ts, src/conversations/dto/list-messages-response.dto.ts` | T2.2, T3, T4, T5 | R6, R7, R8, R9, R10, R11, R13, R14 | done |
 | T7.1 | `FilesModule` (upload, `PdfValidator`, status, retry, BullMQ worker) | implementer | `src/files/files.module.ts, src/files/files.controller.ts, src/files/files.service.ts, src/files/pdf.validator.ts, src/files/file-processing.processor.ts, src/files/dto/upload-file-response.dto.ts, src/files/dto/file-status-response.dto.ts` | T2.2, T3, T4.1, T4.2, T5 | R6, R7, R8, R9 | done |
-| T7.2 | `ConversationsModule` (create/get, send message with idempotency & history, list messages) | implementer | `src/conversations/conversations.module.ts, src/conversations/conversations.controller.ts, src/conversations/conversations.service.ts, src/conversations/dto/create-conversation.dto.ts, src/conversations/dto/conversation-response.dto.ts, src/conversations/dto/send-message.dto.ts, src/conversations/dto/send-message-response.dto.ts, src/conversations/dto/list-messages-query.dto.ts, src/conversations/dto/list-messages-response.dto.ts` | T2.2, T3, T4.2, T5 | R10, R11, R13, R14 | in-progress |
-| T8 | Wire `AppModule`, `main.ts` bootstrap/Swagger, and update `README_Backend.md` | implementer | `src/app.module.ts, src/main.ts, README_Backend.md` | T5, T6, T7 | R1, R3, R4, R5, R15 | in-progress |
-| T9 | Automated verification — Unit & E2E suites | (parent: no agent) | `src/files/pdf.validator.spec.ts, src/common/filters/http-exception.filter.spec.ts, src/conversations/conversations.service.spec.ts, test/jest-e2e.json, test/app.e2e-spec.ts` | T8 | R1–R15 | in-progress |
-| T9.1 | Unit tests (`PdfValidator`, `HttpExceptionFilter`, `ConversationsService` idempotency) | tester | `src/files/pdf.validator.spec.ts, src/common/filters/http-exception.filter.spec.ts, src/conversations/conversations.service.spec.ts` | T7.1, T7.2 | R4, R6, R13, R15 | in-progress |
-| T9.2 | E2E tests (`test/app.e2e-spec.ts`) with real Postgres + Redis (`AI_PROVIDER=mock`) & smoke test | tester | `test/jest-e2e.json, test/app.e2e-spec.ts` | T8 | R1–R15 | in-progress |
-| T10 | Final coverage check, security audit, and spec/deviations review | reviewer | none (read-only) | T9 | R1–R15 | todo |
+| T7.2 | `ConversationsModule` (create/get, send message with idempotency & history, list messages) | implementer | `src/conversations/conversations.module.ts, src/conversations/conversations.controller.ts, src/conversations/conversations.service.ts, src/conversations/dto/create-conversation.dto.ts, src/conversations/dto/conversation-response.dto.ts, src/conversations/dto/send-message.dto.ts, src/conversations/dto/send-message-response.dto.ts, src/conversations/dto/list-messages-query.dto.ts, src/conversations/dto/list-messages-response.dto.ts` | T2.2, T3, T4.2, T5 | R10, R11, R13, R14 | done |
+| T8 | Wire `AppModule`, `main.ts` bootstrap/Swagger, and update `README_Backend.md` | implementer | `src/app.module.ts, src/main.ts, README_Backend.md` | T5, T6, T7 | R1, R3, R4, R5, R15 | done |
+| T9 | Automated verification — Unit & E2E suites | (parent: no agent) | `src/files/pdf.validator.spec.ts, src/common/filters/http-exception.filter.spec.ts, src/conversations/conversations.service.spec.ts, test/jest-e2e.json, test/app.e2e-spec.ts` | T8 | R1–R15 | done |
+| T9.1 | Unit tests (`PdfValidator`, `HttpExceptionFilter`, `ConversationsService` idempotency) | tester | `src/files/pdf.validator.spec.ts, src/common/filters/http-exception.filter.spec.ts, src/conversations/conversations.service.spec.ts` | T7.1, T7.2 | R4, R6, R13, R15 | done |
+| T9.2 | E2E tests (`test/app.e2e-spec.ts`) with real Postgres + Redis (`AI_PROVIDER=mock`) & smoke test | tester | `test/jest-e2e.json, test/app.e2e-spec.ts` | T8 | R1–R15 | done |
+| T10 | Final coverage check, security audit, and spec/deviations review | reviewer | none (read-only) | T9 | R1–R15 | done |
 
 Status values: `todo` | `in-progress` | `blocked` | `review` | `done`
 
@@ -324,25 +324,25 @@ Status:             done only if all subtasks ✅ and parent check passes
 ## Final coverage check (T10, reviewer)
 | Requirement | Tasks | Test | Passing |
 |-------------|-------|------|---------|
-| R1 | T1, T6, T8 | `app.e2e-spec.ts` (`/health`, `/api/docs`, env startup) | ☐ |
-| R2 | T2 (T2.1, T2.2) | `migration:run` on fresh DB + `app.e2e-spec.ts` | ☐ |
-| R3 | T5, T8 | `app.e2e-spec.ts` (session cookie issuance & foreign-session 404) | ☐ |
-| R4 | T3, T8, T9.1 | `http-exception.filter.spec.ts` + `app.e2e-spec.ts` (`X-Request-Id` & error envelope) | ☐ |
-| R5 | T5, T8 | `app.e2e-spec.ts` (ValidationPipe & throttler) | ☐ |
-| R6 | T7.1, T9.1 | `pdf.validator.spec.ts` + `app.e2e-spec.ts` (`INVALID_FILE`, `FILE_TOO_LARGE` 413) | ☐ |
-| R7 | T4.1, T7.1 | `app.e2e-spec.ts` (`POST /files` 202 + BullMQ job) | ☐ |
-| R8 | T7.1 | `app.e2e-spec.ts` (poll `GET /files/:id` until `ready`) | ☐ |
-| R9 | T7.1 | `app.e2e-spec.ts` (`POST /files/:id/retry` 409/202) | ☐ |
-| R10 | T7.2 | `app.e2e-spec.ts` (`POST /conversations` 201, 404, 409) | ☐ |
-| R11 | T4.2, T7.2 | `app.e2e-spec.ts` (`POST /conversations/:id/messages` 201) | ☐ |
-| R12 | T4.2 | `app.e2e-spec.ts` (`MockAiProvider` response shape & `page: null` contract) | ☐ |
-| R13 | T7.2, T9.1 | `conversations.service.spec.ts` + `app.e2e-spec.ts` (`clientMessageId` idempotency) | ☐ |
-| R14 | T7.2 | `app.e2e-spec.ts` (2-turn history echo + ordered `GET /messages`) | ☐ |
-| R15 | T1, T8, T9 (T9.1, T9.2) | `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint` | ☐ |
+| R1 | T1, T6, T8 | `app.e2e-spec.ts` (`/health`, `/api/docs`, env startup) | ☑ |
+| R2 | T2 (T2.1, T2.2) | `migration:run` on fresh DB + `app.e2e-spec.ts` | ☑ |
+| R3 | T5, T8 | `app.e2e-spec.ts` (session cookie issuance & foreign-session 404) | ☑ |
+| R4 | T3, T8, T9.1 | `http-exception.filter.spec.ts` + `app.e2e-spec.ts` (`X-Request-Id` & error envelope) | ☑ |
+| R5 | T5, T8 | `app.e2e-spec.ts` (ValidationPipe & throttler) | ☑ |
+| R6 | T7.1, T9.1 | `pdf.validator.spec.ts` + `app.e2e-spec.ts` (`INVALID_FILE`, `FILE_TOO_LARGE` 413) | ☑ |
+| R7 | T4.1, T7.1 | `app.e2e-spec.ts` (`POST /files` 202 + BullMQ job) | ☑ |
+| R8 | T7.1 | `app.e2e-spec.ts` (poll `GET /files/:id` until `ready`) | ☑ |
+| R9 | T7.1 | `app.e2e-spec.ts` (`POST /files/:id/retry` 409/202) | ☑ |
+| R10 | T7.2 | `app.e2e-spec.ts` (`POST /conversations` 201, 404, 409) | ☑ |
+| R11 | T4.2, T7.2 | `app.e2e-spec.ts` (`POST /conversations/:id/messages` 201) | ☑ |
+| R12 | T4.2 | `app.e2e-spec.ts` (`MockAiProvider` response shape & `page: null` contract) | ☑ |
+| R13 | T7.2, T9.1 | `conversations.service.spec.ts` + `app.e2e-spec.ts` (`clientMessageId` idempotency) | ☑ |
+| R14 | T7.2 | `app.e2e-spec.ts` (2-turn history echo + ordered `GET /messages`) | ☑ |
+| R15 | T1, T8, T9 (T9.1, T9.2) | `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint` | ☑ |
 
-- [ ] Every requirement has at least one passing test
-- [ ] No task or subtask has an empty `Covers` column
-- [ ] Every parent task has all subtasks `done` and a passing parent check
-- [ ] No two parallel subtasks own the same file
-- [ ] No file edited outside its task's `Owns`
-- [ ] Deviations log reviewed; `design.md` updated where needed
+- [x] Every requirement has at least one passing test
+- [x] No task or subtask has an empty `Covers` column
+- [x] Every parent task has all subtasks `done` and a passing parent check
+- [x] No two parallel subtasks own the same file
+- [x] No file edited outside its task's `Owns`
+- [x] Deviations log reviewed; `design.md` updated where needed
