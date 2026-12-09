@@ -92,11 +92,14 @@ function parseCitations(value: unknown): Source[] {
     if (!citation || typeof citation.section !== "string") return [];
 
     const page = citation.page;
-    if (page !== undefined && page !== null && typeof page !== "number") return [];
+    const validPage =
+      typeof page === "number" && Number.isSafeInteger(page) && page > 0
+        ? page
+        : null;
 
     return [{
       section: citation.section,
-      ...(page === undefined ? {} : { page }),
+      ...(validPage === null ? {} : { page: validPage }),
     }];
   });
 }
@@ -239,6 +242,25 @@ export async function requestMockMessage(
   if (request.content.trim() === "[test-error]" && options.attempt === 0) {
     throw new Error("خطای آزمایشی دریافت پاسخ. برای بررسی Retry دوباره تلاش کنید.");
   }
+
+if (request.content.trim() === "[test-citation]") {
+  return {
+    conversationId,
+    userMessageId: request.clientMessageId,
+    assistantMessage: {
+      id: `mock-assistant-${request.clientMessageId}`,
+      role: "assistant",
+      status: "completed",
+      content: "این ارجاع فقط برای آزمایش بازشدن صفحه در PDF Viewer است و از محتوای فایل استخراج نشده است.",
+      citations: [
+        {
+          section: "ارجاع آزمایشی برای بررسی PDF Viewer",
+          page: 3,
+        },
+      ],
+    },
+  };
+}
 
 if (request.content.trim() === "[test-plot]") {
   const plotContent = [

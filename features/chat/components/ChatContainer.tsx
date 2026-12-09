@@ -1,11 +1,12 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useState, useEffect, useRef, useSyncExternalStore } from "react";
 import type { ChangeEvent } from "react";
 
 import {
   AudioWaveform,
+  Menu,
   MessageCirclePlus,
   SquarePlus,
   Moon,
@@ -16,6 +17,7 @@ import ChatInput from "./ChatInput";
 import ChatError from "./ChatError";
 import MessageList from "./MessageList";
 import PdfUploadCard from "./PdfUploadCard";
+import PdfViewerModal from "./PdfViewerModal";
 
 import { useChat } from "../hooks/useChat";
 import { usePdfUpload } from "../hooks/usePdfUpload";
@@ -57,6 +59,8 @@ export default function ChatContainer() {
 
   const {
     selectFile,
+    selectPreviewFile,
+    previewUrl,
     retryUpload,
     canRetry: canRetryUpload,
     isUploading,
@@ -70,6 +74,8 @@ export default function ChatContainer() {
   });
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number } | null>(null);
+  const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
   function handleToggleTheme() {
@@ -84,7 +90,16 @@ export default function ChatContainer() {
   }
   const chatRef = useRef<HTMLElement | null>(null);
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
+  const previewInputRef = useRef<HTMLInputElement | null>(null);
   const followRef = useRef(true);
+
+  function handlePreviewFileSelection(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    if (file) void selectPreviewFile(file);
+    event.target.value = "";
+  }
 
   useEffect(() => {
     if (!followRef.current) return;
@@ -104,6 +119,7 @@ export default function ChatContainer() {
   function handleNewChat() {
     resetUploadSelection();
     reset();
+    setPdfViewerTarget(null);
     setSidebarOpen(false);
     followRef.current = true;
   }
@@ -116,6 +132,10 @@ export default function ChatContainer() {
     if (file) {
       void selectFile(file);
       followRef.current = true;
+
+      if (!window.matchMedia("(min-width: 48rem)").matches) {
+        setSidebarOpen(false);
+      }
     }
 
     event.target.value = "";
@@ -124,7 +144,9 @@ export default function ChatContainer() {
   function handleSend(content: string): boolean {
     if (!send(content)) return false;
     followRef.current = true;
-    setSidebarOpen(true);
+    setSidebarOpen(
+      window.matchMedia("(min-width: 48rem)").matches
+    );
     return true;
   }
 
@@ -151,7 +173,7 @@ export default function ChatContainer() {
 
 
       {sidebarOpen && (
-        <aside className="signal-sidebar relative z-20 flex h-full w-[270px] shrink-0 flex-col px-5 py-6 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:w-[min(270px,84vw)]">
+        <aside id="signal-sidebar" className="signal-sidebar relative z-20 flex h-full w-[270px] shrink-0 flex-col px-5 py-6 max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:w-[min(270px,84vw)]">
 
           <button
             type="button"
@@ -214,6 +236,9 @@ export default function ChatContainer() {
                   type="button"
                   disabled={isRestoring || isUploading || activeFile?.status === "processing" || activeFile?.status === "uploading"}
                   onClick={() => {
+                    if (!window.matchMedia("(min-width: 48rem)").matches) {
+                      setSidebarOpen(false);
+                    }
                     if (item.id === conversationId) return;
                     resetUploadSelection();
                     followRef.current = true;
@@ -257,6 +282,32 @@ export default function ChatContainer() {
           onChange={handleLibrarySelection}
         />
 
+        <input
+          ref={previewInputRef}
+          type="file"
+          accept=".pdf,application/pdf"
+          aria-label="انتخاب دوباره PDF برای پیش‌نمایش"
+          className="hidden"
+          onChange={handlePreviewFileSelection}
+        />
+
+
+        <header className="signal-mobile-header md:hidden">
+          <button
+            type="button"
+            aria-label="باز کردن منو"
+            aria-expanded={sidebarOpen}
+            aria-controls={sidebarOpen ? "signal-sidebar" : undefined}
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="signal-mobile-menu-button"
+          >
+            <Menu size={24} />
+          </button>
+
+          <span className="signal-mobile-title">
+            Signal AI
+          </span>
+        </header>
 
         {!sidebarOpen && (
           <div className="signal-collapsed-rail">
@@ -327,6 +378,7 @@ export default function ChatContainer() {
                   canRetry={canRetryUpload}
                   onChooseFile={() => libraryInputRef.current?.click()}
                   onRetry={() => void retryUpload()}
+                  onPreview={() => setPdfViewerTarget({ page: 1 })}
                 />
               </div>
 
@@ -383,6 +435,7 @@ export default function ChatContainer() {
                   canRetry={canRetryUpload}
                   onChooseFile={() => libraryInputRef.current?.click()}
                   onRetry={() => void retryUpload()}
+                  onPreview={() => setPdfViewerTarget({ page: 1 })}
                   compact
                 />
 
@@ -390,6 +443,7 @@ export default function ChatContainer() {
                   messages={messages}
                   onResolve={process.env.NEXT_PUBLIC_CHAT_MODE !== "api" ? handleSend : undefined}
                   resolveDisabled={isLoading || isRestoring || isUploading || !!errorMessage || activeFile?.status !== "ready"}
+                  onOpenSourcePage={(page) => setPdfViewerTarget({ page })}
                 />
 
                 {errorMessage && (
@@ -400,7 +454,7 @@ export default function ChatContainer() {
                   />
                 )}
 
-                {isLoading && (
+                {isLoading && !messages.some((message) => message.status === "streaming") && (
                   <div
                     role="status"
                     className="mt-7 flex items-center justify-end gap-2"
@@ -438,6 +492,17 @@ export default function ChatContainer() {
         )}
 
       </div>
+
+      {pdfViewerTarget && (
+        <PdfViewerModal
+          key={pdfViewerTarget.page}
+          fileName={activeFile?.name ?? "PDF"}
+          initialPage={pdfViewerTarget.page}
+          pdfUrl={previewUrl}
+          onClose={closePdfViewer}
+          onChooseFile={() => previewInputRef.current?.click()}
+        />
+      )}
     </main>
   );
 }

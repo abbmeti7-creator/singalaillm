@@ -1,14 +1,15 @@
-
-import { BookOpen, FileText } from "lucide-react";
+import { BookOpen, ExternalLink, FileText } from "lucide-react";
 
 import type { Source } from "../types/chat.types";
 
 interface SourceReferenceProps {
   sources: Source[];
+  onOpenPage?: (page: number) => void;
 }
 
 export default function SourceReference({
   sources,
+  onOpenPage,
 }: SourceReferenceProps) {
   if (!sources.length) return null;
 
@@ -40,37 +41,60 @@ export default function SourceReference({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        {sources.map((source, index) => (
-          <div
-            key={index}
-            className="
-              flex
-              min-w-0
-              items-center
-              gap-2
-              rounded-2xl
-              border
-              border-[var(--accent)]
-              bg-[var(--attachment-bg)]
-              px-3
-              py-3
-            "
-          >
-            <FileText size={18} className="shrink-0" />
+        {sources.map((source, index) => {
+          const page = source.page;
+          const validPage =
+            typeof page === "number" &&
+            Number.isSafeInteger(page) &&
+            page > 0
+              ? page
+              : null;
 
-            <div className="min-w-0">
-              <p className="break-words text-xs leading-6">
-                {source.section}
-              </p>
+          return (
+            <div
+              key={`${source.section}-${validPage !== null ? validPage : "no-page"}-${index}`}
+              className="
+                flex
+                min-w-0
+                items-center
+                gap-3
+                rounded-2xl
+                border
+                border-[var(--accent)]
+                bg-[var(--attachment-bg)]
+                px-3
+                py-3
+              "
+            >
+              <FileText size={18} className="shrink-0" />
 
-              {typeof source.page === "number" && Number.isInteger(source.page) && source.page > 0 && (
-                <p className="mt-1 text-[11px] opacity-70">
-                  صفحه {source.page}
+              <div className="min-w-0">
+                <p className="break-words text-xs leading-6">
+                  {source.section}
                 </p>
-              )}
+
+                {validPage !== null && (
+                  onOpenPage ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPage(validPage)}
+                      aria-label={`بازکردن صفحه ${validPage} در PDF`}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)] px-2.5 py-1.5 text-[11px] font-semibold transition hover:bg-[var(--sidebar-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-strong)]"
+                    >
+                      صفحه {validPage}
+                      <ExternalLink size={12} />
+                      بازکردن در PDF
+                    </button>
+                  ) : (
+                    <p className="mt-1 text-[11px] opacity-70">
+                      صفحه {validPage}
+                    </p>
+                  )
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

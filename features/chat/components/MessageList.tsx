@@ -6,10 +6,12 @@ export default function MessageList({
   messages,
   onResolve,
   resolveDisabled,
+  onOpenSourcePage,
 }: {
   messages: Message[];
   onResolve?: (content: string) => boolean;
   resolveDisabled?: boolean;
+  onOpenSourcePage?: (page: number) => void;
 }) {
   return (
     <div className="space-y-8">
@@ -26,6 +28,7 @@ export default function MessageList({
             message={message}
             onResolve={onResolve}
             resolveDisabled={resolveDisabled}
+            onOpenSourcePage={onOpenSourcePage}
           />
         )
       )}

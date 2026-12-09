@@ -10,9 +10,15 @@ interface AIMessageProps {
   message: Message;
   onResolve?: (content: string) => boolean;
   resolveDisabled?: boolean;
+  onOpenSourcePage?: (page: number) => void;
 }
 
-export function AIMessage({ message, onResolve, resolveDisabled }: AIMessageProps) {
+export function AIMessage({
+  message,
+  onResolve,
+  resolveDisabled,
+  onOpenSourcePage,
+}: AIMessageProps) {
   const segments = parseSignalPlotBlocks(message.content);
 
   return (
@@ -40,7 +46,10 @@ export function AIMessage({ message, onResolve, resolveDisabled }: AIMessageProp
       })}
 
       {message.sources && message.sources.length > 0 && (
-        <SourceReference sources={message.sources} />
+        <SourceReference
+          sources={message.sources}
+          onOpenPage={onOpenSourcePage}
+        />
       )}
     </article>
   );

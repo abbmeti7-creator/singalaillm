@@ -857,3 +857,62 @@ button:not(:disabled) {
     flex: 1 1 auto;
   }
 }
+
+
+/* Signal AI - Mobile Navigation */
+
+@media (width < 48rem) {
+  .signal-collapsed-rail {
+    display: none;
+  }
+
+  .signal-mobile-header {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    padding: 8px 14px;
+    background: var(--app-bg);
+    color: var(--app-fg);
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--border) 25%, transparent);
+  }
+
+  .signal-mobile-menu-button {
+    position: absolute;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    color: var(--app-fg);
+    background: transparent;
+  }
+
+  .signal-mobile-menu-button:hover {
+    background: var(--sidebar-bg);
+  }
+
+  .signal-mobile-title {
+    font-size: 15px;
+    font-weight: 650;
+    direction: ltr;
+  }
+
+  .signal-sidebar {
+    box-shadow: -8px 0 30px rgba(0, 0, 0, .15);
+  }
+
+  .signal-chat-footer {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .signal-welcome {
+    overflow-y: auto;
+    justify-content: safe center;
+  }
+}

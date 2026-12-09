@@ -41,6 +41,59 @@ function getConversationTitle(messages: Message[], activeFileNames: string[]) {
   return "گفت‌وگوی جدید";
 }
 
+
+function splitRevealChunks(content: string): string[] {
+  const lines = content.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const chunks: string[] = [];
+
+  let buffer = "";
+  let fence: string | null = null;
+  let inMath = false;
+
+  for (const line of lines) {
+    buffer += line;
+
+    const trimmed = line.trim();
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+
+    if (fence !== null) {
+      if (
+        marker &&
+        marker[1][0] === fence[0] &&
+        marker[1].length >= fence.length &&
+        marker[2].trim() === ""
+      ) {
+        fence = null;
+      }
+    } else if (inMath) {
+      if (trimmed.includes("$$")) {
+        inMath = false;
+      }
+    } else if (marker) {
+      fence = marker[1];
+    } else if (trimmed.startsWith("$$")) {
+      inMath = !trimmed.slice(2).includes("$$");
+    }
+
+    if (!fence && !inMath && trimmed === "") {
+      chunks.push(buffer);
+      buffer = "";
+    }
+  }
+
+  if (buffer) chunks.push(buffer);
+  if (chunks.length === 0) return [""];
+
+  const batchSize = Math.ceil(chunks.length / 20);
+  const batches: string[] = [];
+
+  for (let i = 0; i < chunks.length; i += batchSize) {
+    batches.push(chunks.slice(i, i + batchSize).join(""));
+  }
+
+  return batches;
+}
+
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -202,7 +255,7 @@ export function useChat() {
       const answer = response.assistantMessage;
       assistantId = answer.id;
 
-      const chunks = answer.content.split(/(?<=\n\n)/);
+      const chunks = splitRevealChunks(answer.content);
       setMessages((previous) => [...previous, {
         id: answer.id,
         role: "assistant",
@@ -212,7 +265,7 @@ export function useChat() {
 
       let content = "";
       for (let index = 0; index < chunks.length; index++) {
-        if (index > 0) await wait(250, controller.signal);
+        if (index > 0) await wait(100, controller.signal);
         if (controller.signal.aborted) return;
 
         content += chunks[index];

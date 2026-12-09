@@ -17,6 +17,7 @@ interface PdfUploadCardProps {
   canRetry: boolean;
   onChooseFile: () => void;
   onRetry: () => void;
+  onPreview: () => void;
   compact?: boolean;
 }
 
@@ -33,6 +34,7 @@ export default function PdfUploadCard({
   canRetry,
   onChooseFile,
   onRetry,
+  onPreview,
   compact = false,
 }: PdfUploadCardProps) {
   const status = file?.status ?? "empty";
@@ -100,6 +102,17 @@ export default function PdfUploadCard({
       </div>
 
       <div className="signal-upload-actions">
+        {status === "ready" && (
+          <button
+            type="button"
+            className="signal-upload-secondary"
+            onClick={onPreview}
+            disabled={isUploading}
+          >
+            <FileText size={15} />
+            مشاهده PDF
+          </button>
+        )}
         {status === "failed" && (
           <button
             type="button"

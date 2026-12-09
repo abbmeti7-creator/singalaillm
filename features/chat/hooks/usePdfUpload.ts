@@ -27,12 +27,24 @@ export function usePdfUpload({
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const isUploading = activeFile?.status === "uploading" || activeFile?.status === "processing";
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const selectionVersion = useRef(0);
 
   const updateFile = useCallback((file: ActivePdfFile) => {
     onUpdateActiveFile(file);
   }, [onUpdateActiveFile]);
+
+  const replacePreviewFile = useCallback((file: File | null) => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+
+    const nextUrl = file ? URL.createObjectURL(file) : null;
+    previewUrlRef.current = nextUrl;
+    setPreviewUrl(nextUrl);
+  }, []);
 
   const pollUntilReady = useCallback(async (
     fileId: string,
@@ -136,9 +148,34 @@ export function usePdfUpload({
     }
 
     setSelectedFile(file);
+    replacePreviewFile(file);
     setSelectionError(null);
     await runUpload(file, true);
-  }, [isRestoring, runUpload]);
+  }, [isRestoring, replacePreviewFile, runUpload]);
+
+  // A restored conversation no longer has the original File object. Let the
+  // user reselect it for local preview without uploading or creating a chat.
+  const selectPreviewFile = useCallback(async (file: File) => {
+    if (isRestoring || !activeFile) return false;
+
+    const validationError = await validatePdfFile(file);
+    if (validationError) {
+      setSelectionError(validationError);
+      return false;
+    }
+
+    if (file.name !== activeFile.name || file.size !== activeFile.size) {
+      setSelectionError(
+        "نام و حجم فایل با PDF این گفتگو مطابقت ندارد. لطفاً همان فایل اصلی را انتخاب کنید.",
+      );
+      return false;
+    }
+
+    setSelectedFile(file);
+    replacePreviewFile(file);
+    setSelectionError(null);
+    return true;
+  }, [activeFile, isRestoring, replacePreviewFile]);
 
   const retryUpload = useCallback(async () => {
     if (isRestoring || controllerRef.current || activeFile?.status !== "failed") return;
@@ -229,6 +266,10 @@ export function usePdfUpload({
     selectionVersion.current++;
     controllerRef.current?.abort();
     controllerRef.current = null;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
   }, []);
 
   function resetUploadSelection() {
@@ -236,11 +277,14 @@ export function usePdfUpload({
     controllerRef.current?.abort();
     controllerRef.current = null;
     setSelectedFile(null);
+    replacePreviewFile(null);
     setSelectionError(null);
   }
 
   return {
     selectFile,
+    selectPreviewFile,
+    previewUrl,
     retryUpload,
     canRetry: activeFile?.status === "failed" && activeFile.mode === getFileUploadMode()
       && ((activeFile.mode === "api" && !!activeFile.id)

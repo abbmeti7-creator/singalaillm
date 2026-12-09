@@ -238,7 +238,7 @@ export default function ChatInput({
             background: "transparent",
             color: "inherit",
             fontFamily: "inherit",
-            fontSize: 15,
+            fontSize: 16,
             lineHeight: "24px",
             textAlign: "right",
             resize: "none",
