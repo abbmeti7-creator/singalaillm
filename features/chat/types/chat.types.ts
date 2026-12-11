@@ -1,6 +1,7 @@
 export interface Source {
   section: string;
   page?: number | null;
+  quote?: string;
 }
 
 export type MessageRole = "user" | "assistant";

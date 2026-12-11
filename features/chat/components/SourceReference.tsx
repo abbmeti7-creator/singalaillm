@@ -69,9 +69,21 @@ export default function SourceReference({
               <FileText size={18} className="shrink-0" />
 
               <div className="min-w-0">
-                <p className="break-words text-xs leading-6">
+                <p className="text-xs leading-6 [overflow-wrap:anywhere]">
                   {source.section}
                 </p>
+
+                {source.quote && (
+                  <blockquote className="mt-2 border-s-2 border-[var(--accent)] ps-3 text-xs leading-7 opacity-80 [overflow-wrap:anywhere]">
+                    {source.quote}
+                  </blockquote>
+                )}
+
+                {validPage === null && (
+                  <p className="mt-2 text-[11px] opacity-60">
+                    شماره صفحه در دسترس نیست
+                  </p>
+                )}
 
                 {validPage !== null && (
                   onOpenPage ? (

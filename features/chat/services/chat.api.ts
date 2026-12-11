@@ -89,20 +89,42 @@ function parseCitations(value: unknown): Source[] {
 
   return value.flatMap((item): Source[] => {
     const citation = asRecord(item);
-    if (!citation || typeof citation.section !== "string") return [];
+    if (!citation) return [];
+
+    const section =
+      typeof citation.section === "string"
+        ? citation.section.trim()
+        : "";
+
+    const fileName =
+      typeof citation.fileName === "string"
+        ? citation.fileName.trim()
+        : "";
+
+    const title = section || fileName;
+    if (!title) return [];
+
+    const quote =
+      typeof citation.quote === "string"
+        ? citation.quote.trim()
+        : "";
 
     const page = citation.page;
     const validPage =
-      typeof page === "number" && Number.isSafeInteger(page) && page > 0
+      typeof page === "number" &&
+      Number.isSafeInteger(page) &&
+      page > 0
         ? page
         : null;
 
     return [{
-      section: citation.section,
-      ...(validPage === null ? {} : { page: validPage }),
+      section: title,
+      page: validPage,
+      ...(quote ? { quote } : {}),
     }];
   });
 }
+
 async function fetchApi(
   url: string,
   init: RequestInit
