@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   ArrowUp,
   Paperclip,
@@ -11,6 +11,7 @@ import {
 interface ChatInputProps {
   onSend: (content: string) => boolean;
   onPickFile: () => void;
+  attachment?: ReactNode;
   disabled?: boolean;
   canSendMessage?: boolean;
   variant?: "welcome" | "conversation";
@@ -35,6 +36,7 @@ type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 export default function ChatInput({
   onSend,
   onPickFile,
+  attachment,
   disabled = false,
   canSendMessage = true,
   variant = "welcome",
@@ -180,16 +182,31 @@ export default function ChatInput({
         boxSizing: "border-box",
       }}
     >
-      <button
-        type="button"
-        aria-label="انتخاب جزوه PDF"
-        title="انتخاب جزوه PDF"
-        disabled={disabled}
-        onClick={onPickFile}
-        style={circle}
+      <div
+        className="signal-attachment-rail"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          flex: "0 0 auto",
+          width: attachment ? "clamp(68px, 12vw, 84px)" : buttonSize,
+          minWidth: 0,
+          gap: 6,
+        }}
       >
-        <Paperclip size={21} />
-      </button>
+        {attachment}
+        <button
+          type="button"
+          aria-label="انتخاب جزوه PDF"
+          title="انتخاب جزوه PDF"
+          disabled={disabled}
+          onClick={onPickFile}
+          style={circle}
+        >
+          <Paperclip size={21} />
+        </button>
+      </div>
 
       <div
         dir="rtl"

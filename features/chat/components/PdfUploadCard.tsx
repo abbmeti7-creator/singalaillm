@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   RefreshCw,
   UploadCloud,
+  X,
 } from "lucide-react";
 import type { ActivePdfFile } from "../types/file.types";
 
@@ -18,6 +19,7 @@ interface PdfUploadCardProps {
   onChooseFile: () => void;
   onRetry: () => void;
   onPreview: () => void;
+  onRemove?: () => void;
   compact?: boolean;
 }
 
@@ -35,6 +37,7 @@ export default function PdfUploadCard({
   onChooseFile,
   onRetry,
   onPreview,
+  onRemove,
   compact = false,
 }: PdfUploadCardProps) {
   const status = file?.status ?? "empty";
@@ -62,6 +65,18 @@ export default function PdfUploadCard({
       aria-live="polite"
       aria-busy={isUploading}
     >
+      {file && onRemove && (
+        <button
+          type="button"
+          className="signal-attachment-remove"
+          onClick={onRemove}
+          title="حذف پیوست"
+          aria-label="حذف پیوست"
+        >
+          <X size={13} />
+        </button>
+      )}
+
       <div className="signal-upload-card-main">
         <div className={`signal-upload-icon signal-upload-icon-${status}`}>
           {statusIcon}
@@ -69,7 +84,7 @@ export default function PdfUploadCard({
 
         <div className="signal-upload-copy">
           <div className="signal-upload-heading">
-            <strong>
+            <strong title={file?.name}>
               {file ? file.name : "کتاب یا جزوه PDF"}
             </strong>
             {isMock && file && (
@@ -106,6 +121,7 @@ export default function PdfUploadCard({
           <button
             type="button"
             className="signal-upload-secondary"
+            aria-label="مشاهده PDF" title="مشاهده PDF"
             onClick={onPreview}
             disabled={isUploading}
           >
@@ -117,6 +133,8 @@ export default function PdfUploadCard({
           <button
             type="button"
             className="signal-upload-secondary"
+            aria-label={canRetry ? "تلاش مجدد" : "انتخاب دوباره فایل"}
+            title={canRetry ? "تلاش مجدد" : "انتخاب دوباره فایل"}
             onClick={canRetry ? onRetry : onChooseFile}
             disabled={isUploading}
           >
@@ -128,6 +146,7 @@ export default function PdfUploadCard({
         <button
           type="button"
           className="signal-upload-primary"
+          aria-label="انتخاب یا تغییر PDF" title="انتخاب یا تغییر PDF"
           onClick={onChooseFile}
           disabled={isUploading}
         >

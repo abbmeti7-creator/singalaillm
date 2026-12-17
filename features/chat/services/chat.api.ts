@@ -1,22 +1,10 @@
+import { getApiBaseUrl } from "../../../lib/api-base-url";
 import { mockExerciseAnswer } from "../../plots/signal-exercise";
 import { wait } from "../../../lib/abortable-delay";
 import type { ChatRequest, ChatResponse, Source } from "../types/chat.types";
 
 export type ChatMode = "mock" | "api";
 
-function getApiBaseUrl(): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL
-    ?.trim()
-    .replace(/\/+$/, "");
-
-  if (!baseUrl) {
-    throw new Error(
-      "آدرس Backend تنظیم نشده است. مقدار NEXT_PUBLIC_API_BASE_URL را در فایل .env.local مشخص کنید."
-    );
-  }
-
-  return baseUrl;
-}
 const answerParts = [
   "**پاسخ آزمایشی رابط کاربری — از کتاب یا هوش مصنوعی دریافت نشده است.**\n\n",
   "## حل مرحله‌به‌مرحله\n\n",

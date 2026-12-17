@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "../../../lib/api-base-url";
 import { wait } from "../../../lib/abortable-delay";
 import type {
   FileUploadMode,
@@ -5,7 +6,6 @@ import type {
   UploadPdfResult,
 } from "../types/file.types";
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
 const MOCK_READY_AFTER_MS = 1_800;
 const mockFiles = new Map<string, {
   fileName: string;
@@ -116,7 +116,7 @@ export async function uploadPdf(
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(`${API_BASE_URL}/api/v1/files`, {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/files`, {
     method: "POST",
     body: formData,
     credentials: "include",
@@ -174,7 +174,7 @@ export async function getPdfStatus(
   }
 
   const response = await fetch(
-    `${API_BASE_URL}/api/v1/files/${encodeURIComponent(fileId)}`,
+    `${getApiBaseUrl()}/api/v1/files/${encodeURIComponent(fileId)}`,
     { method: "GET", credentials: "include", signal, cache: "no-store" },
   );
   const payload = await readResponse(response);
@@ -214,7 +214,7 @@ export async function retryPdfProcessing(
   }
 
   const response = await fetch(
-    `${API_BASE_URL}/api/v1/files/${encodeURIComponent(fileId)}/retry`,
+    `${getApiBaseUrl()}/api/v1/files/${encodeURIComponent(fileId)}/retry`,
     { method: "POST", credentials: "include", signal },
   );
   const payload = await readResponse(response);

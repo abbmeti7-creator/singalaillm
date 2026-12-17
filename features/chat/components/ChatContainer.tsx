@@ -57,6 +57,12 @@ export default function ChatContainer() {
     startNewConversation,
   } = useChat();
 
+  const hasSentMessage = messages.some(
+    (message) =>
+      message.role === "user" &&
+      message.status === "sent"
+  );
+
   const {
     selectFile,
     selectPreviewFile,
@@ -144,9 +150,6 @@ export default function ChatContainer() {
   function handleSend(content: string): boolean {
     if (!send(content)) return false;
     followRef.current = true;
-    setSidebarOpen(
-      window.matchMedia("(min-width: 48rem)").matches
-    );
     return true;
   }
 
@@ -212,13 +215,15 @@ export default function ChatContainer() {
           {activeFileNames.length > 0 && (
             <div className="mt-4 flex flex-col gap-2">
               {activeFileNames.map((file, index) => (
-                <p
+                <button
+                  type="button"
                   key={`${file}-${index}`}
-                  className="truncate text-xs"
+                  className="truncate text-right text-xs hover:underline"
                   title={file}
+                  onClick={() => setPdfViewerTarget({ page: 1 })}
                 >
                   {file}
-                </p>
+                </button>
               ))}
             </div>
           )}
@@ -371,19 +376,26 @@ export default function ChatContainer() {
               </h1>
 
               <div className="w-full max-w-[650px]">
-                <PdfUploadCard
-                  file={activeFile}
-                  selectionError={selectionError}
-                  isUploading={isUploading}
-                  canRetry={canRetryUpload}
-                  onChooseFile={() => libraryInputRef.current?.click()}
-                  onRetry={() => void retryUpload()}
-                  onPreview={() => setPdfViewerTarget({ page: 1 })}
-                />
-              </div>
-
-              <div className="w-full max-w-[650px]">
                 <ChatInput
+                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  <div className="signal-composer-attachment">
+                    <PdfUploadCard
+                      file={activeFile}
+                      selectionError={selectionError}
+                      isUploading={isUploading}
+                      canRetry={canRetryUpload}
+                      onChooseFile={() => libraryInputRef.current?.click()}
+                      onRetry={() => void retryUpload()}
+                      onPreview={() => setPdfViewerTarget({ page: 1 })}
+                      onRemove={messages.length === 0 ? () => {
+                        resetUploadSelection();
+                        updateActiveFile(null);
+                        setPdfViewerTarget(null);
+                      } : undefined}
+                      compact
+                    />
+                  </div>
+                )}
                   key={conversationId ?? "new"}
                   variant="welcome"
                   onSend={handleSend}
@@ -428,19 +440,9 @@ export default function ChatContainer() {
 
               <div className="mx-auto w-full max-w-[760px] px-5 pt-6 pb-4">
 
-                <PdfUploadCard
-                  file={activeFile}
-                  selectionError={selectionError}
-                  isUploading={isUploading}
-                  canRetry={canRetryUpload}
-                  onChooseFile={() => libraryInputRef.current?.click()}
-                  onRetry={() => void retryUpload()}
-                  onPreview={() => setPdfViewerTarget({ page: 1 })}
-                  compact
-                />
-
                 <MessageList
                   messages={messages}
+                  conversationFileName={activeFile?.name}
                   onResolve={process.env.NEXT_PUBLIC_CHAT_MODE !== "api" ? handleSend : undefined}
                   resolveDisabled={isLoading || isRestoring || isUploading || !!errorMessage || activeFile?.status !== "ready"}
                   onOpenSourcePage={(page) => setPdfViewerTarget({ page })}
@@ -476,6 +478,25 @@ export default function ChatContainer() {
 
               <div className="mx-auto w-full max-w-[760px]">
                 <ChatInput
+                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  <div className="signal-composer-attachment">
+                    <PdfUploadCard
+                      file={activeFile}
+                      selectionError={selectionError}
+                      isUploading={isUploading}
+                      canRetry={canRetryUpload}
+                      onChooseFile={() => libraryInputRef.current?.click()}
+                      onRetry={() => void retryUpload()}
+                      onPreview={() => setPdfViewerTarget({ page: 1 })}
+                      onRemove={messages.length === 0 ? () => {
+                        resetUploadSelection();
+                        updateActiveFile(null);
+                        setPdfViewerTarget(null);
+                      } : undefined}
+                      compact
+                    />
+                  </div>
+                )}
                   key={conversationId ?? "new"}
                   variant="conversation"
                   onSend={handleSend}
