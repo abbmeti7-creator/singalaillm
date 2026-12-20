@@ -66,6 +66,38 @@ async function readResponse(response: Response): Promise<Record<string, unknown>
   return data && typeof data === "object" ? data as Record<string, unknown> : root;
 }
 
+async function requestPdfApi(
+  url: string,
+  options: RequestInit,
+  signal: AbortSignal,
+  timeoutMs: number,
+) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.addEventListener("abort", cancel, { once: true });
+  if (signal.aborted) cancel();
+
+  const timer = setTimeout(cancel, timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const payload = await readResponse(response);
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    return { response, payload };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    if (controller.signal.aborted) {
+      throw new Error("پاسخ سرویس PDF بیش از حد طول کشید. دوباره تلاش کنید.");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("ارتباط با سرویس PDF برقرار نشد. اتصال را بررسی و دوباره تلاش کنید.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
 function getApiError(payload: Record<string, unknown>, status: number): string {
   const error = payload.error;
   if (error && typeof error === "object" && "message" in error
@@ -116,13 +148,12 @@ export async function uploadPdf(
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(`${getApiBaseUrl()}/api/v1/files`, {
-    method: "POST",
-    body: formData,
-    credentials: "include",
+  const { response, payload } = await requestPdfApi(
+    `${getApiBaseUrl()}/api/v1/files`,
+    { method: "POST", body: formData, credentials: "include" },
     signal,
-  });
-  const payload = await readResponse(response);
+    90_000,
+  );
 
   if (!response.ok) {
     throw new Error(getApiError(payload, response.status));
@@ -173,11 +204,12 @@ export async function getPdfStatus(
     };
   }
 
-  const response = await fetch(
+  const { response, payload } = await requestPdfApi(
     `${getApiBaseUrl()}/api/v1/files/${encodeURIComponent(fileId)}`,
-    { method: "GET", credentials: "include", signal, cache: "no-store" },
+    { method: "GET", credentials: "include", cache: "no-store" },
+    signal,
+    15_000,
   );
-  const payload = await readResponse(response);
 
   if (!response.ok) {
     throw new Error(getApiError(payload, response.status));
@@ -213,11 +245,12 @@ export async function retryPdfProcessing(
     return { fileId, fileName: current.fileName, status: current.status, mode: "api" };
   }
 
-  const response = await fetch(
+  const { response, payload } = await requestPdfApi(
     `${getApiBaseUrl()}/api/v1/files/${encodeURIComponent(fileId)}/retry`,
-    { method: "POST", credentials: "include", signal },
+    { method: "POST", credentials: "include" },
+    signal,
+    15_000,
   );
-  const payload = await readResponse(response);
 
   // Another request may already have restarted the file.
   if (response.status === 409) {
