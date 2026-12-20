@@ -94,7 +94,14 @@ button:not(:disabled) {
   min-width: 0;
 }
 
+@media (width >= 48rem) {
+  .signal-main:has(> .signal-collapsed-rail) {
+    padding-inline-start: 68px;
+  }
+}
+
 .signal-sidebar {
+  overflow-y: auto;
   background: var(--sidebar-bg);
   color: var(--app-fg);
   border-left: 1.5px solid var(--accent);
@@ -143,17 +150,21 @@ button:not(:disabled) {
 
 .signal-collapsed-rail {
   position: absolute;
-  top: 28px;
-  right: 22px;
+  inset-block: 0;
+  right: 12px;
+  padding-block: 18px;
+  overflow-y: auto;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
+  gap: 2px;
   color: var(--accent-strong);
 }
 
 .signal-collapsed-rail button {
+  width: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -170,6 +181,9 @@ button:not(:disabled) {
 /* Welcome Screen */
 
 .signal-welcome {
+  overflow-y: auto;
+  align-items: safe center;
+  padding-block: 16px;
   background:
     radial-gradient(
       ellipse 48% 52% at 50% 53%,
@@ -428,11 +442,7 @@ button:not(:disabled) {
   }
 
 
-  .signal-collapsed-rail {
-    top: 18px;
-    right: 14px;
-    gap: 18px;
-  }
+
 }
 
 /* Figma - Welcome Composer Geometry */
@@ -911,10 +921,7 @@ button:not(:disabled) {
     padding-bottom: max(16px, env(safe-area-inset-bottom));
   }
 
-  .signal-welcome {
-    overflow-y: auto;
-    justify-content: safe center;
-  }
+
 }
 
 /* Attachment above the composer */
