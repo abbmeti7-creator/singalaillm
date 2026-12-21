@@ -115,20 +115,35 @@ function parseCitations(value: unknown): Source[] {
 
 async function fetchApi(
   url: string,
-  init: RequestInit
-): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (error) {
-    if (init.signal?.aborted) {
-      throw error;
-    }
+  init: RequestInit,
+  signal: AbortSignal,
+  timeoutMs: number,
+): Promise<{ response: Response; payload: JsonRecord }> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.addEventListener("abort", cancel, { once: true });
+  if (signal.aborted) cancel();
 
+  const timer = setTimeout(cancel, timeoutMs);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const payload = await readPayload(response);
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    return { response, payload };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    if (controller.signal.aborted) {
+      throw new Error("پاسخ سرویس گفتگو بیش از حد طول کشید. دوباره تلاش کنید.");
+    }
     throw new Error(
       "ارتباط با سرور برقرار نشد. آدرس API و در دسترس بودن Backend را بررسی کنید."
     );
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
   }
 }
+
 function parseChatResponse(
   payload: JsonRecord,
   expectedConversationId: string,
@@ -170,14 +185,12 @@ export async function createConversation(
   fileId: string,
   signal: AbortSignal,
 ): Promise<{ conversationId: string; fileId: string }> {
-  const response = await fetchApi(`${getApiBaseUrl()}/api/v1/conversations`, {
+  const { response, payload } = await fetchApi(`${getApiBaseUrl()}/api/v1/conversations`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fileId }),
-    signal,
-  });
-  const payload = await readPayload(response);
+  }, signal, 15_000);
   const data = unwrapData(payload);
 
   if (!response.ok) {
@@ -203,7 +216,7 @@ export async function requestChatMessage(
   request: ChatRequest,
   signal: AbortSignal,
 ): Promise<ChatResponse> {
-  const response = await fetchApi(
+  const { response, payload } = await fetchApi(
     `${getApiBaseUrl()}/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
     {
       method: "POST",
@@ -213,10 +226,11 @@ export async function requestChatMessage(
         content: request.content,
         clientMessageId: request.clientMessageId,
       }),
-      signal,
     },
+    signal,
+    // Allow time for the backend’s default AI timeout and retries.
+    390_000,
   );
-  const payload = await readPayload(response);
 
   if (!response.ok) {
     throw new Error(getApiError(payload, response.status));
