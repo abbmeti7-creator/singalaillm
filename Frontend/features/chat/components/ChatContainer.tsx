@@ -1,0 +1,529 @@
+
+"use client";
+
+import { useCallback, useState, useEffect, useRef, useSyncExternalStore } from "react";
+import type { ChangeEvent } from "react";
+
+import {
+  AudioWaveform,
+  Menu,
+  MessageCirclePlus,
+  SquarePlus,
+  Moon,
+  Sun,
+} from "lucide-react";
+
+import ChatInput from "./ChatInput";
+import ChatError from "./ChatError";
+import MessageList from "./MessageList";
+import PdfUploadCard from "./PdfUploadCard";
+import PdfViewerModal from "./PdfViewerModal";
+
+import { useChat } from "../hooks/useChat";
+import { usePdfUpload } from "../hooks/usePdfUpload";
+
+type Theme = "light" | "dark";
+
+function getTheme(): Theme {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function getServerTheme(): Theme {
+  return "light";
+}
+
+// Observe the root theme initialized by the layout script.
+function subscribeTheme(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+export default function ChatContainer() {
+  const {
+    messages,
+    activeFileNames,
+    activeFile,
+    updateActiveFile,
+    conversationId,
+    conversationHistory,
+    openConversation,
+    isLoading,
+    isRestoring,
+    errorMessage,
+    send,
+    retry,
+    reset,
+    startNewConversation,
+  } = useChat();
+
+  const hasSentMessage = messages.some(
+    (message) =>
+      message.role === "user" &&
+      message.status === "sent"
+  );
+
+  const {
+    selectFile,
+    selectPreviewFile,
+    previewUrl,
+    retryUpload,
+    canRetry: canRetryUpload,
+    isUploading,
+    selectionError,
+    resetUploadSelection,
+  } = usePdfUpload({
+    activeFile,
+    isRestoring,
+    onStartNewConversation: startNewConversation,
+    onUpdateActiveFile: updateActiveFile,
+  });
+
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number } | null>(null);
+  const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
+
+  function handleToggleTheme() {
+    const next = getTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    document.documentElement.style.colorScheme = next;
+    try {
+      window.localStorage.setItem("signal-ai-theme", next);
+    } catch {
+      // The theme remains active even when storage is unavailable.
+    }
+  }
+  const chatRef = useRef<HTMLElement | null>(null);
+  const libraryInputRef = useRef<HTMLInputElement | null>(null);
+  const previewInputRef = useRef<HTMLInputElement | null>(null);
+  const followRef = useRef(true);
+
+  function handlePreviewFileSelection(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    if (file) void selectPreviewFile(file);
+    event.target.value = "";
+  }
+
+  useEffect(() => {
+    if (!followRef.current) return;
+
+    const frame = requestAnimationFrame(() => {
+      const container = chatRef.current;
+
+      container?.scrollTo({
+        top: container.scrollHeight,
+        behavior: "smooth",
+      });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [messages, isLoading, errorMessage]);
+
+  function handleNewChat() {
+    resetUploadSelection();
+    reset();
+    setPdfViewerTarget(null);
+    setSidebarOpen(false);
+    followRef.current = true;
+  }
+
+  function handleLibrarySelection(
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+
+    if (file) {
+      void selectFile(file);
+      followRef.current = true;
+
+      if (!window.matchMedia("(min-width: 48rem)").matches) {
+        setSidebarOpen(false);
+      }
+    }
+
+    event.target.value = "";
+  }
+
+  function handleSend(content: string): boolean {
+    if (!send(content)) return false;
+    followRef.current = true;
+    return true;
+  }
+
+  function handleRetry() {
+    followRef.current = true;
+    retry();
+  }
+
+  return (
+    <main
+      dir="rtl"
+      className="signal-app flex h-dvh w-full overflow-hidden"
+    >
+
+
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="بستن منو"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-10 bg-black/25 md:hidden"
+        />
+      )}
+
+
+      {sidebarOpen && (
+        <aside id="signal-sidebar" className="signal-sidebar relative z-20 flex h-full w-[270px] shrink-0 flex-col px-5 py-6 max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:w-[min(270px,84vw)]">
+
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="signal-brand flex items-center gap-3"
+          >
+            <AudioWaveform size={24} />
+            <span>سیگنال ای آی</span>
+          </button>
+
+          <nav className="mt-8 flex flex-col gap-3">
+
+            <button
+              type="button"
+              onClick={handleNewChat}
+              disabled={isUploading || isRestoring}
+              className="signal-sidebar-action"
+            >
+              <MessageCirclePlus size={23} />
+              <span>گفت و گوی جدید</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => libraryInputRef.current?.click()}
+              disabled={isUploading || isRestoring}
+              className="signal-sidebar-action"
+            >
+              <SquarePlus size={23} />
+              <span>جزوه ها</span>
+            </button>
+
+          </nav>
+
+
+          {activeFileNames.length > 0 && (
+            <div className="mt-4 flex flex-col gap-2">
+              {activeFileNames.map((file, index) => (
+                <button
+                  type="button"
+                  key={`${file}-${index}`}
+                  className="truncate text-right text-xs hover:underline"
+                  title={file}
+                  onClick={() => setPdfViewerTarget({ page: 1 })}
+                >
+                  {file}
+                </button>
+              ))}
+            </div>
+          )}
+
+
+          <div className="mt-8 flex min-h-0 flex-1 flex-col">
+            <h3 className="signal-history-heading shrink-0">
+              گفت و گو ها
+            </h3>
+
+            <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-y-auto">
+              {conversationHistory.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isRestoring || isUploading || activeFile?.status === "processing" || activeFile?.status === "uploading"}
+                  onClick={() => {
+                    if (!window.matchMedia("(min-width: 48rem)").matches) {
+                      setSidebarOpen(false);
+                    }
+                    if (item.id === conversationId) return;
+                    resetUploadSelection();
+                    followRef.current = true;
+                    openConversation(item.id);
+                  }}
+                  className={`signal-history-item w-full shrink-0 truncate text-right hover:opacity-70${
+                    item.id === conversationId ? " font-semibold" : ""
+                  }`}
+                  title={item.title}
+                  aria-current={item.id === conversationId ? "page" : undefined}
+                >
+                  {item.title}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-auto flex items-center justify-start pt-5">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="signal-theme-icon"
+              aria-label={theme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}
+            >
+              {theme === "dark" ? <Moon size={22} /> : <Sun size={22} />}
+            </button>
+          </div>
+
+        </aside>
+      )}
+
+
+      <div className="signal-main relative flex min-w-0 flex-1 flex-col">
+
+        <input
+          ref={libraryInputRef}
+          type="file"
+          accept=".pdf,application/pdf"
+          aria-label="انتخاب فایل PDF"
+          className="hidden"
+          onChange={handleLibrarySelection}
+        />
+
+        <input
+          ref={previewInputRef}
+          type="file"
+          accept=".pdf,application/pdf"
+          aria-label="انتخاب دوباره PDF برای پیش‌نمایش"
+          className="hidden"
+          onChange={handlePreviewFileSelection}
+        />
+
+
+        <header className="signal-mobile-header md:hidden">
+          <button
+            type="button"
+            aria-label="باز کردن منو"
+            aria-expanded={sidebarOpen}
+            aria-controls={sidebarOpen ? "signal-sidebar" : undefined}
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="signal-mobile-menu-button"
+          >
+            <Menu size={24} />
+          </button>
+
+          <span className="signal-mobile-title">
+            Signal AI
+          </span>
+        </header>
+
+        {!sidebarOpen && (
+          <div className="signal-collapsed-rail">
+
+            <button
+              type="button"
+              title="باز کردن منو"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <AudioWaveform size={24} />
+            </button>
+
+            <button
+              type="button"
+              title="گفت و گوی جدید"
+              onClick={handleNewChat}
+              disabled={isUploading || isRestoring}
+            >
+              <MessageCirclePlus size={24} />
+            </button>
+
+            <button
+              type="button"
+              title="جزوه ها"
+              onClick={() => libraryInputRef.current?.click()}
+              disabled={isUploading || isRestoring}
+            >
+              <SquarePlus size={24} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="signal-theme-icon"
+              aria-label={theme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}
+            >
+              {theme === "dark" ? <Moon size={22} /> : <Sun size={22} />}
+            </button>
+
+          </div>
+        )}
+
+
+        {isRestoring ? (
+          <section
+            className="signal-welcome flex min-h-0 flex-1 items-center justify-center px-5"
+            aria-busy="true"
+          >
+            <p role="status" className="text-sm text-[var(--muted)]">
+              در حال بازیابی گفت‌وگو...
+            </p>
+          </section>
+        ) : messages.length === 0 ? (
+
+          <section className="signal-welcome flex min-h-0 flex-1 items-center justify-center px-5">
+
+            <div className="flex w-full max-w-[700px] flex-col items-center gap-10">
+
+              <h1 className="signal-welcome-title">
+                سلام! در خدمتم.
+              </h1>
+
+              <div className="w-full max-w-[650px]">
+                <ChatInput
+                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  <div className="signal-composer-attachment">
+                    <PdfUploadCard
+                      file={activeFile}
+                      selectionError={selectionError}
+                      isUploading={isUploading}
+                      canRetry={canRetryUpload}
+                      onChooseFile={() => libraryInputRef.current?.click()}
+                      onRetry={() => void retryUpload()}
+                      onPreview={() => setPdfViewerTarget({ page: 1 })}
+                      onRemove={messages.length === 0 ? () => {
+                        resetUploadSelection();
+                        updateActiveFile(null);
+                        setPdfViewerTarget(null);
+                      } : undefined}
+                      compact
+                    />
+                  </div>
+                )}
+                  key={conversationId ?? "new"}
+                  variant="welcome"
+                  onSend={handleSend}
+                  onPickFile={() => libraryInputRef.current?.click()}
+                  disabled={isLoading || isRestoring || isUploading}
+                  canSendMessage={activeFile?.status === "ready"}
+                />
+              </div>
+
+            </div>
+
+          </section>
+
+        ) : (
+
+          <>
+
+
+            <section
+              ref={chatRef}
+              aria-label="گفتگو"
+              onWheel={(event) => {
+                if (event.deltaY < 0) {
+                  followRef.current = false;
+                }
+
+                if (event.deltaY > 0) {
+                  const container = chatRef.current;
+
+                  if (
+                    container &&
+                    container.scrollHeight -
+                      container.scrollTop -
+                      container.clientHeight < 100
+                  ) {
+                    followRef.current = true;
+                  }
+                }
+              }}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            >
+
+              <div className="mx-auto w-full max-w-[760px] px-5 pt-6 pb-4">
+
+                <MessageList
+                  messages={messages}
+                  conversationFileName={activeFile?.name}
+                  onResolve={process.env.NEXT_PUBLIC_CHAT_MODE !== "api" ? handleSend : undefined}
+                  resolveDisabled={isLoading || isRestoring || isUploading || !!errorMessage || activeFile?.status !== "ready"}
+                  onOpenSourcePage={(page) => setPdfViewerTarget({ page })}
+                />
+
+                {errorMessage && (
+                  <ChatError
+                    message={errorMessage}
+                    onRetry={handleRetry}
+                    retrying={isLoading}
+                  />
+                )}
+
+                {isLoading && !messages.some((message) => message.status === "streaming") && (
+                  <div
+                    role="status"
+                    className="mt-7 flex items-center justify-end gap-2"
+                  >
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)]" />
+
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:150ms]" />
+
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-[var(--accent)] [animation-delay:300ms]" />
+                  </div>
+                )}
+
+              </div>
+
+            </section>
+
+
+            <footer className="signal-chat-footer shrink-0 px-4 pb-4 pt-2">
+
+              <div className="mx-auto w-full max-w-[760px]">
+                <ChatInput
+                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  <div className="signal-composer-attachment">
+                    <PdfUploadCard
+                      file={activeFile}
+                      selectionError={selectionError}
+                      isUploading={isUploading}
+                      canRetry={canRetryUpload}
+                      onChooseFile={() => libraryInputRef.current?.click()}
+                      onRetry={() => void retryUpload()}
+                      onPreview={() => setPdfViewerTarget({ page: 1 })}
+                      onRemove={messages.length === 0 ? () => {
+                        resetUploadSelection();
+                        updateActiveFile(null);
+                        setPdfViewerTarget(null);
+                      } : undefined}
+                      compact
+                    />
+                  </div>
+                )}
+                  key={conversationId ?? "new"}
+                  variant="conversation"
+                  onSend={handleSend}
+                  onPickFile={() => libraryInputRef.current?.click()}
+                  disabled={isLoading || !!errorMessage || isUploading}
+                  canSendMessage={activeFile?.status === "ready"}
+                />
+              </div>
+
+            </footer>
+
+          </>
+
+        )}
+
+      </div>
+
+      {pdfViewerTarget && (
+        <PdfViewerModal
+          key={pdfViewerTarget.page}
+          fileName={activeFile?.name ?? "PDF"}
+          initialPage={pdfViewerTarget.page}
+          pdfUrl={previewUrl}
+          onClose={closePdfViewer}
+          onChooseFile={() => previewInputRef.current?.click()}
+        />
+      )}
+    </main>
+  );
+}
