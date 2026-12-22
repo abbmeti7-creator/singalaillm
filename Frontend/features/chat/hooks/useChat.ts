@@ -96,6 +96,10 @@ function splitRevealChunks(content: string): string[] {
 
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [revealingAnswer, setRevealingAnswer] = useState<{
+    id: string;
+    content: string;
+  } | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [remoteConversationId, setRemoteConversationId] = useState<string | null>(null);
   const [activeFileNames, setActiveFileNames] = useState<string[]>([]);
@@ -140,6 +144,7 @@ export function useChat() {
       updatedAt: Date.now(),
     } : file ?? null);
     setMessages(restoredMessages);
+    setRevealingAnswer(null);
     setCreatedAt(snapshot.createdAt);
     setPendingRequest(pending);
     setErrorMessage(pending
@@ -255,13 +260,17 @@ export function useChat() {
       const answer = response.assistantMessage;
       assistantId = answer.id;
 
+      // The response is complete. Persist it while the UI reveals it gradually.
       const chunks = splitRevealChunks(answer.content);
       setMessages((previous) => [...previous, {
         id: answer.id,
         role: "assistant",
-        content: "",
-        status: "streaming",
+        content: answer.content,
+        status: "completed",
+        sources: answer.citations,
       }]);
+      setPendingRequest(null);
+      setErrorMessage(null);
 
       let content = "";
       for (let index = 0; index < chunks.length; index++) {
@@ -269,23 +278,10 @@ export function useChat() {
         if (controller.signal.aborted) return;
 
         content += chunks[index];
-        const displayedContent = content;
-        const finished = index === chunks.length - 1;
-
-        setMessages((previous) => previous.map((message) =>
-          message.id === answer.id
-            ? {
-                ...message,
-                content: displayedContent,
-                status: finished ? "completed" : "streaming",
-                sources: finished ? answer.citations : undefined,
-              }
-            : message,
-        ));
+        if (index < chunks.length - 1) {
+          setRevealingAnswer({ id: answer.id, content });
+        }
       }
-
-      setPendingRequest(null);
-      setErrorMessage(null);
     } catch (error) {
       if (controller.signal.aborted) return;
 
@@ -309,6 +305,7 @@ export function useChat() {
     } finally {
       if (active.current === controller) {
         active.current = null;
+        setRevealingAnswer(null);
         setIsLoading(false);
       }
     }
@@ -404,6 +401,7 @@ export function useChat() {
     setActiveFileId(fileId);
     setActiveFile(null);
     setMessages([]);
+    setRevealingAnswer(null);
     setPendingRequest(null);
     setIsLoading(false);
     setErrorMessage(null);
@@ -428,8 +426,14 @@ export function useChat() {
     conversationHistory.unshift({ id: conversationId, title: conversationTitle });
   }
 
+  const visibleMessages = revealingAnswer
+    ? messages.map((message): Message => message.id === revealingAnswer.id
+      ? { ...message, content: revealingAnswer.content, status: "streaming", sources: undefined }
+      : message)
+    : messages;
+
   return {
-    messages,
+    messages: visibleMessages,
     conversationId,
     remoteConversationId,
     activeFileNames,
