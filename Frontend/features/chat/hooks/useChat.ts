@@ -444,6 +444,7 @@ export function useChat() {
     conversationHistory,
     openConversation,
     isLoading,
+    isRetrying: isLoading && (pendingRequest?.attempt ?? 0) > 0,
     isRestoring,
     errorMessage,
     send,

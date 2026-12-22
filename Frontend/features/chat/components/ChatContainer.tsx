@@ -49,6 +49,7 @@ export default function ChatContainer() {
     conversationHistory,
     openConversation,
     isLoading,
+    isRetrying,
     isRestoring,
     errorMessage,
     send,
@@ -448,15 +449,15 @@ export default function ChatContainer() {
                   onOpenSourcePage={(page) => setPdfViewerTarget({ page })}
                 />
 
-                {errorMessage && (
+                {(errorMessage || isRetrying) && (
                   <ChatError
-                    message={errorMessage}
+                    message={errorMessage ?? undefined}
                     onRetry={handleRetry}
-                    retrying={isLoading}
+                    retrying={isRetrying}
                   />
                 )}
 
-                {isLoading && !messages.some((message) => message.status === "streaming") && (
+                {isLoading && !isRetrying && !messages.some((message) => message.status === "streaming") && (
                   <div
                     role="status"
                     className="mt-7 flex items-center justify-end gap-2"

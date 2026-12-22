@@ -66,9 +66,18 @@ function parseSnapshot(value: unknown): ActiveConversationSnapshot | null {
     !snapshot.messages.every(isMessage)
   ) return null;
 
-  const pendingRequest = isPendingRequest(snapshot.pendingRequest)
-    && snapshot.pendingRequest.conversationId === snapshot.conversationId
-    ? snapshot.pendingRequest : null;
+  // Older snapshots can retain a pending request after its reply was saved.
+  const pending = snapshot.pendingRequest;
+  const lastMessage = snapshot.messages.at(-1);
+  const lastQuestion = lastMessage?.status === "streaming"
+    ? snapshot.messages.at(-2)
+    : lastMessage;
+  const pendingRequest = isPendingRequest(pending)
+    && pending.conversationId === snapshot.conversationId
+    && lastQuestion?.role === "user"
+    && lastQuestion.id === pending.request.clientMessageId
+    && lastQuestion.content === pending.request.content
+    ? pending : null;
 
   const activeFileNames = Array.isArray(snapshot.activeFileNames)
     ? snapshot.activeFileNames.filter((name): name is string => typeof name === "string")
