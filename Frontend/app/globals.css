@@ -366,33 +366,24 @@ button:not(:disabled) {
 }
 
 .math-content .katex-display {
-  display: block !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
-  direction: ltr !important;
-  text-align: center !important;
-  margin: 20px auto !important;
+  display: flex;
+  direction: ltr;
+  margin: 20px 0;
   padding: 12px 0;
   overflow-x: auto;
   overflow-y: hidden;
 }
 
 .math-content .katex-display > .katex {
-  display: inline-block !important;
-  direction: ltr !important;
-  text-align: initial !important;
-  max-width: 100%;
-  margin: 0 auto !important;
+  flex: none;
+  text-align: left;
+  /* Center short formulas while keeping the start of wide formulas visible. */
+  margin-inline: auto;
 }
 
 .math-content .katex {
-  direction: ltr !important;
+  direction: ltr;
   unicode-bidi: isolate;
-}
-
-.math-content p:has(> .katex) {
-  text-align: center !important;
-  direction: ltr !important;
 }
 
 /* Scrollbar */
