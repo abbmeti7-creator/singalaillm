@@ -38,6 +38,12 @@ async function readPayload(response: Response): Promise<JsonRecord> {
   return asRecord(body) ?? {};
 }
 
+export class ChatHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 function getApiError(payload: JsonRecord, status: number): string {
   const nestedError = asRecord(payload.error);
   const code = typeof nestedError?.code === "string" ? nestedError.code : "";
@@ -194,7 +200,7 @@ export async function createConversation(
   const data = unwrapData(payload);
 
   if (!response.ok) {
-    throw new Error(getApiError(payload, response.status));
+    throw new ChatHttpError(getApiError(payload, response.status), response.status);
   }
 
   if (
@@ -233,7 +239,7 @@ export async function requestChatMessage(
   );
 
   if (!response.ok) {
-    throw new Error(getApiError(payload, response.status));
+    throw new ChatHttpError(getApiError(payload, response.status), response.status);
   }
 
   return parseChatResponse(payload, conversationId);

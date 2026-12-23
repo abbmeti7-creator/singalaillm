@@ -50,7 +50,7 @@ export const configuration = (): AppConfig => ({
   app: {
     nodeEnv: process.env.NODE_ENV ?? 'development',
     port: Number(process.env.PORT ?? 3000),
-    corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+    corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:3001',
   },
   db: {
     host: process.env.DB_HOST ?? 'localhost',

@@ -52,6 +52,7 @@ export default function ChatContainer() {
     isRetrying,
     isRestoring,
     errorMessage,
+    requiresNewChat,
     send,
     retry,
     reset,
@@ -453,6 +454,7 @@ export default function ChatContainer() {
                   <ChatError
                     message={errorMessage ?? undefined}
                     onRetry={handleRetry}
+                    onNewChat={requiresNewChat ? handleNewChat : undefined}
                     retrying={isRetrying}
                   />
                 )}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ChatHttpError,
   createConversation,
   getChatMode,
   requestChatMessage,
@@ -21,7 +22,12 @@ import type {
   ChatRequest,
   ChatResponse,
 } from "../types/chat.types";
+import { MAX_CHAT_MESSAGE_LENGTH } from "../types/chat.types";
 import type { ActivePdfFile } from "../types/file.types";
+
+function canRetryRequest(pending: PendingChatRequest): boolean {
+  return pending.retryable !== false && pending.request.content.length <= MAX_CHAT_MESSAGE_LENGTH;
+}
 
 function createId(): string {
   return globalThis.crypto?.randomUUID?.()
@@ -148,7 +154,9 @@ export function useChat() {
     setCreatedAt(snapshot.createdAt);
     setPendingRequest(pending);
     setErrorMessage(pending
-      ? snapshot.errorMessage ?? "درخواست قبلی کامل نشد. برای ادامه، دوباره تلاش کنید."
+      ? pending.request.content.length > MAX_CHAT_MESSAGE_LENGTH
+        ? "پیام قبلی طولانی‌تر از حد مجاز است. گفت‌وگوی جدیدی شروع کنید."
+        : snapshot.errorMessage ?? "درخواست قبلی کامل نشد."
       : null);
     setIsLoading(false);
   }, []);
@@ -297,8 +305,12 @@ export function useChat() {
           : message,
       ));
 
-      failed.current = pending;
-      setPendingRequest(pending);
+      const failedRequest = {
+        ...pending,
+        retryable: !(error instanceof ChatHttpError && [400, 401, 403, 404].includes(error.status)),
+      };
+      failed.current = failedRequest;
+      setPendingRequest(failedRequest);
       setErrorMessage(
         error instanceof Error ? error.message : "دریافت پاسخ ناموفق بود.",
       );
@@ -313,7 +325,7 @@ export function useChat() {
 
   function send(content: string): boolean {
     const trimmed = content.trim();
-    if (!trimmed || isRestoring || activeFile?.status !== "ready" || active.current || failed.current) return false;
+    if (!trimmed || trimmed.length > MAX_CHAT_MESSAGE_LENGTH || isRestoring || activeFile?.status !== "ready" || active.current || failed.current) return false;
     const currentConversationId = conversationRef.current ?? createId();
 
     if (!conversationRef.current) {
@@ -346,9 +358,8 @@ export function useChat() {
   }
 
   function retry() {
-    if (!failed.current || active.current || isRestoring) return;
-
     const pending = failed.current;
+    if (!pending || !canRetryRequest(pending) || active.current || isRestoring) return;
     void run({ ...pending, attempt: pending.attempt + 1 });
   }
 
@@ -447,6 +458,7 @@ export function useChat() {
     isRetrying: isLoading && (pendingRequest?.attempt ?? 0) > 0,
     isRestoring,
     errorMessage,
+    requiresNewChat: pendingRequest !== null && !canRetryRequest(pendingRequest),
     send,
     retry,
     reset: () => startNewConversation(),

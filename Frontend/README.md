@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Use the existing lockfile rather than updating dependencies during setup.
+Open http://localhost:3001. Use the existing lockfile rather than updating dependencies during setup.
 
 ```sh
 npm run lint

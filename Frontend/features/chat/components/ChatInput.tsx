@@ -8,6 +8,8 @@ import {
   Mic,
 } from "lucide-react";
 
+import { MAX_CHAT_MESSAGE_LENGTH } from "../types/chat.types";
+
 interface ChatInputProps {
   onSend: (content: string) => boolean;
   onPickFile: () => void;
@@ -81,7 +83,7 @@ export default function ChatInput({
         .join(" ");
 
       setMessage((previous) =>
-        [previous, transcript].filter(Boolean).join(" "),
+        [previous, transcript].filter(Boolean).join(" ").slice(0, MAX_CHAT_MESSAGE_LENGTH),
       );
     };
 
@@ -102,7 +104,7 @@ export default function ChatInput({
 
   function handleSend() {
     const text = message.trim();
-    if (!text || disabled || !canSendMessage) return;
+    if (!text || text.length > MAX_CHAT_MESSAGE_LENGTH || disabled || !canSendMessage) return;
 
     recognitionRef.current?.stop();
     recognitionRef.current = null;
@@ -228,6 +230,7 @@ export default function ChatInput({
           ref={chatTextareaRef}
           dir="rtl"
           value={message}
+          maxLength={MAX_CHAT_MESSAGE_LENGTH}
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
