@@ -53,11 +53,17 @@ export default function ChatContainer() {
     isRestoring,
     errorMessage,
     requiresNewChat,
+    canEditFailedMessage,
+    editFailedMessage,
     send,
     retry,
     reset,
     startNewConversation,
   } = useChat();
+
+  const [editDraft, setEditDraft] = useState<{ conversationId: string | null; text: string; revision: number } | null>(null);
+  const activeDraft = editDraft?.conversationId === conversationId ? editDraft : null;
+  const composerKey = `${conversationId ?? "new"}-${activeDraft?.revision ?? 0}`;
 
   const hasSentMessage = messages.some(
     (message) =>
@@ -151,8 +157,15 @@ export default function ChatContainer() {
 
   function handleSend(content: string): boolean {
     if (!send(content)) return false;
+    setEditDraft(null);
     followRef.current = true;
     return true;
+  }
+
+  function handleEditFailedMessage() {
+    const text = editFailedMessage();
+    if (text === null) return;
+    setEditDraft((previous) => ({ conversationId, text, revision: (previous?.revision ?? 0) + 1 }));
   }
 
   function handleRetry() {
@@ -398,7 +411,8 @@ export default function ChatContainer() {
                     />
                   </div>
                 )}
-                  key={conversationId ?? "new"}
+                  key={composerKey}
+                  initialMessage={activeDraft?.text}
                   variant="welcome"
                   onSend={handleSend}
                   onPickFile={() => libraryInputRef.current?.click()}
@@ -455,6 +469,7 @@ export default function ChatContainer() {
                     message={errorMessage ?? undefined}
                     onRetry={handleRetry}
                     onNewChat={requiresNewChat ? handleNewChat : undefined}
+                    onEdit={canEditFailedMessage ? handleEditFailedMessage : undefined}
                     retrying={isRetrying}
                   />
                 )}
@@ -500,7 +515,8 @@ export default function ChatContainer() {
                     />
                   </div>
                 )}
-                  key={conversationId ?? "new"}
+                  key={composerKey}
+                  initialMessage={activeDraft?.text}
                   variant="conversation"
                   onSend={handleSend}
                   onPickFile={() => libraryInputRef.current?.click()}

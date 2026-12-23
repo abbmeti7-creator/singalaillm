@@ -15,6 +15,7 @@ import { FileStatusResponseDto } from './dto/file-status-response.dto';
 import { UploadFileResponseDto } from './dto/upload-file-response.dto';
 import { FileProcessingJobData } from './file-processing.processor';
 import { PdfValidator } from './pdf.validator';
+import { restorePdfFilename } from './pdf-filename';
 
 export const FILE_PROCESSING_QUEUE = 'file-processing';
 
@@ -39,7 +40,7 @@ export class FilesService {
 
     const sha256 = createHash('sha256').update(validFile.buffer).digest('hex');
     const storageKey = `${randomUUID()}.pdf`;
-    const originalName = (validFile.originalname || 'document.pdf')
+    const originalName = restorePdfFilename(validFile.originalname || 'document.pdf')
       .trim()
       .slice(0, 255);
 
@@ -84,7 +85,7 @@ export class FilesService {
 
     return {
       fileId: file.id,
-      fileName: file.originalName,
+      fileName: restorePdfFilename(file.originalName),
       status: file.status,
       errorMessage: file.errorMessage,
       sizeBytes: file.sizeBytes,
@@ -124,7 +125,7 @@ export class FilesService {
 
     return {
       fileId: file.id,
-      fileName: file.originalName,
+      fileName: restorePdfFilename(file.originalName),
       status: file.status,
     };
   }

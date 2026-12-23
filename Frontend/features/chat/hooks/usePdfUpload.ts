@@ -11,6 +11,11 @@ import {
 import { wait } from "../../../lib/abortable-delay";
 import type { ActivePdfFile } from "../types/file.types";
 
+const configuredProcessingSeconds = Number(process.env.NEXT_PUBLIC_PDF_PROCESSING_TIMEOUT_SECONDS);
+const processingTimeoutMs = Number.isFinite(configuredProcessingSeconds) && configuredProcessingSeconds > 0
+  ? configuredProcessingSeconds * 1000
+  : 10 * 60 * 1000;
+
 interface UsePdfUploadOptions {
   activeFile: ActivePdfFile | null;
   isRestoring: boolean;
@@ -51,7 +56,7 @@ export function usePdfUpload({
     currentFile: ActivePdfFile,
     signal: AbortSignal,
   ) => {
-    const deadline = Date.now() + 120_000;
+    const deadline = Date.now() + processingTimeoutMs;
 
     while (Date.now() < deadline) {
       await wait(1_200, signal);
@@ -62,7 +67,6 @@ export function usePdfUpload({
         updateFile({
           ...currentFile,
           id: fileId,
-          name: status.fileName || currentFile.name,
           status: "ready",
           errorMessage: undefined,
           updatedAt: Date.now(),
@@ -106,7 +110,6 @@ export function usePdfUpload({
       const processingRecord: ActivePdfFile = {
         ...initialRecord,
         id: result.fileId,
-        name: result.fileName,
         status: result.status,
         mode: result.mode,
         updatedAt: Date.now(),
@@ -200,7 +203,6 @@ export function usePdfUpload({
         if (controller.signal.aborted) return;
         record = {
           ...record,
-          name: result.fileName || record.name,
           status: result.status,
           updatedAt: Date.now(),
         };

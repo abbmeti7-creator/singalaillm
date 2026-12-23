@@ -33,6 +33,7 @@ export interface PendingChatRequest {
   request: ChatRequest;
   attempt: number;
   retryable?: boolean;
+  httpStatus?: number;
 }
 
 export interface ChatResponse {

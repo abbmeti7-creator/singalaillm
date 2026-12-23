@@ -18,10 +18,10 @@ export function getFileUploadMode(): FileUploadMode {
   return process.env.NEXT_PUBLIC_FILE_UPLOAD_MODE === "api" ? "api" : "mock";
 }
 
-export function getMaxPdfSizeBytes(): number | null {
-  const configuredMb = Number(process.env.NEXT_PUBLIC_MAX_PDF_SIZE_MB ?? "");
-  if (!Number.isFinite(configuredMb) || configuredMb <= 0) return null;
-  return Math.floor(configuredMb * 1024 * 1024);
+export function getMaxPdfSizeBytes(): number {
+  const configuredMb = Number(process.env.NEXT_PUBLIC_MAX_PDF_SIZE_MB);
+  const maxMb = Number.isFinite(configuredMb) && configuredMb > 0 ? configuredMb : 50;
+  return Math.floor(maxMb * 1024 * 1024);
 }
 
 export async function validatePdfFile(file: File): Promise<string | null> {
@@ -34,7 +34,7 @@ export async function validatePdfFile(file: File): Promise<string | null> {
   }
 
   const maxBytes = getMaxPdfSizeBytes();
-  if (maxBytes !== null && file.size > maxBytes) {
+  if (file.size > maxBytes) {
     const maxMb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
     return `حجم فایل بیشتر از سقف مجاز ${maxMb} مگابایت است.`;
   }
@@ -108,10 +108,8 @@ function getApiError(payload: Record<string, unknown>, status: number): string {
   if (status === 400) return "فایل ارسالی معتبر نیست.";
   if (status === 413) {
     const maxBytes = getMaxPdfSizeBytes();
-    const maxMb = maxBytes === null ? null : Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
-    return maxMb === null
-      ? "حجم فایل از سقف مجاز سرور بیشتر است."
-      : `حجم فایل از سقف مجاز ${maxMb} مگابایت بیشتر است.`;
+    const maxMb = Math.round((maxBytes / (1024 * 1024)) * 10) / 10;
+    return `حجم فایل از سقف مجاز ${maxMb} مگابایت بیشتر است.`;
   }
   if (status === 429) return "تعداد درخواست‌ها بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.";
   if (status >= 500) return "سرور هنگام دریافت فایل با خطا مواجه شد. دوباره تلاش کنید.";

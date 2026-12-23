@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   ArrowUp,
@@ -16,6 +16,7 @@ interface ChatInputProps {
   attachment?: ReactNode;
   disabled?: boolean;
   canSendMessage?: boolean;
+  initialMessage?: string;
   variant?: "welcome" | "conversation";
 }
 
@@ -35,15 +36,27 @@ interface SpeechRecognitionInstance {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
+const subscribeSpeechSupport = () => () => {};
+const hasSpeechSupport = () => {
+  const browser = window as Window & {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return typeof (browser.SpeechRecognition ?? browser.webkitSpeechRecognition) === "function";
+};
+const noSpeechSupportOnServer = () => false;
+
 export default function ChatInput({
   onSend,
   onPickFile,
   attachment,
   disabled = false,
   canSendMessage = true,
+  initialMessage = "",
   variant = "welcome",
 }: ChatInputProps) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage);
+  const speechSupported = useSyncExternalStore(subscribeSpeechSupport, hasSpeechSupport, noSpeechSupportOnServer);
   const [isListening, setIsListening] = useState(false);
   const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
@@ -268,17 +281,19 @@ export default function ChatInput({
         />
       </div>
 
-      <button
-        type="button"
-        title="ورودی صوتی"
-        aria-label="ورودی صوتی"
-        aria-pressed={isListening}
-        onClick={handleVoice}
-        disabled={disabled || !canSendMessage}
-        style={{ ...circle, background: isListening ? "rgba(130, 128, 255, .2)" : "transparent" }}
-      >
-        <Mic size={21} />
-      </button>
+      {speechSupported && (
+        <button
+          type="button"
+          title="ورودی صوتی"
+          aria-label="ورودی صوتی"
+          aria-pressed={isListening}
+          onClick={handleVoice}
+          disabled={disabled || !canSendMessage}
+          style={{ ...circle, background: isListening ? "rgba(130, 128, 255, .2)" : "transparent" }}
+        >
+          <Mic size={21} />
+        </button>
+      )}
 
       <button
         type="submit"

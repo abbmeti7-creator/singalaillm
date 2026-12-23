@@ -155,7 +155,7 @@ export function useChat() {
     setPendingRequest(pending);
     setErrorMessage(pending
       ? pending.request.content.length > MAX_CHAT_MESSAGE_LENGTH
-        ? "پیام قبلی طولانی‌تر از حد مجاز است. گفت‌وگوی جدیدی شروع کنید."
+        ? "پیام قبلی طولانی‌تر از حد مجاز است. پیام را ویرایش کنید."
         : snapshot.errorMessage ?? "درخواست قبلی کامل نشد."
       : null);
     setIsLoading(false);
@@ -307,6 +307,7 @@ export function useChat() {
 
       const failedRequest = {
         ...pending,
+        httpStatus: error instanceof ChatHttpError ? error.status : undefined,
         retryable: !(error instanceof ChatHttpError && [400, 401, 403, 404].includes(error.status)),
       };
       failed.current = failedRequest;
@@ -355,6 +356,22 @@ export function useChat() {
     setPendingRequest(pending);
     void run(pending);
     return true;
+  }
+
+  const canEditFailedMessage = pendingRequest !== null && (
+    pendingRequest.httpStatus === 400 ||
+    pendingRequest.request.content.length > MAX_CHAT_MESSAGE_LENGTH
+  );
+
+  function editFailedMessage(): string | null {
+    const pending = failed.current;
+    if (!pending || !canEditFailedMessage || active.current || isRestoring) return null;
+
+    failed.current = null;
+    setPendingRequest(null);
+    setErrorMessage(null);
+    setMessages((previous) => previous.filter((message) => message.id !== pending.request.clientMessageId));
+    return pending.request.content.slice(0, MAX_CHAT_MESSAGE_LENGTH);
   }
 
   function retry() {
@@ -458,7 +475,9 @@ export function useChat() {
     isRetrying: isLoading && (pendingRequest?.attempt ?? 0) > 0,
     isRestoring,
     errorMessage,
-    requiresNewChat: pendingRequest !== null && !canRetryRequest(pendingRequest),
+    requiresNewChat: pendingRequest !== null && !canEditFailedMessage && !canRetryRequest(pendingRequest),
+    canEditFailedMessage,
+    editFailedMessage,
     send,
     retry,
     reset: () => startNewConversation(),

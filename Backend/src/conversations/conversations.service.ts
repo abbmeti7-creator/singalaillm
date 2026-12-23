@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThan, MoreThan, Repository } from 'typeorm';
 import { AI_PROVIDER, type AiProvider } from '../ai/ai-provider.interface';
 import { PROMPT_VERSION } from '../ai/prompts/tutor.prompt';
+import { restorePdfFilename } from '../files/pdf-filename';
 import { AppError } from '../common/errors/app.error';
 import { ErrorCode } from '../common/errors/error-codes.enum';
 import { ConversationEntity } from '../database/entities/conversation.entity';
@@ -109,7 +110,7 @@ export class ConversationsService {
     return {
       conversationId: conversation.id,
       fileId: conversation.fileId,
-      fileName: conversation.file.originalName,
+      fileName: restorePdfFilename(conversation.file.originalName),
       createdAt: conversation.createdAt.toISOString(),
     };
   }
@@ -192,7 +193,7 @@ export class ConversationsService {
     try {
       const reply = await this.aiProvider.generateReply({
         vectorStoreId: conversation.file.providerVectorStoreId,
-        fileName: conversation.file.originalName,
+        fileName: restorePdfFilename(conversation.file.originalName),
         history,
         userMessage: userMessage.content,
       });

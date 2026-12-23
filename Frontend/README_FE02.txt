@@ -5,7 +5,7 @@ This update implements the frontend upload flow while NestJS is not yet availabl
 What is included:
 - One PDF per conversation (multiple selection removed).
 - Client-side extension, non-empty file and PDF-signature validation.
-- Optional max-size validation configured by NEXT_PUBLIC_MAX_PDF_SIZE_MB.
+- Client-side max-size validation defaults to 50 MB.
 - Explicit empty, uploading, processing, ready and failed UI states.
 - Upload retry and reselect behavior.
 - File status metadata saved with the active conversation in sessionStorage.
@@ -19,9 +19,9 @@ Important: Backend is not implemented yet. In default mock mode, the file is NOT
 uploaded, stored, indexed, sent to OpenAI, or read for its contents. The mock only
 simulates the uploading/processing/ready states so the UI can be tested.
 
-The maximum PDF size has intentionally NOT been hard-coded because the backlog
-says the limit must be agreed and announced before execution. Configure
-NEXT_PUBLIC_MAX_PDF_SIZE_MB only after the Product Owner / Backend team confirms it.
+Set NEXT_PUBLIC_MAX_PDF_SIZE_MB to match MAX_FILE_SIZE_MB if the backend uses a
+limit other than 50 MB. Set NEXT_PUBLIC_PDF_PROCESSING_TIMEOUT_SECONDS to change
+the browser wait for PDF processing from its 600-second default.
 
 When the backend contract is implemented and confirmed:
 1. Set NEXT_PUBLIC_FILE_UPLOAD_MODE=api in the local environment.

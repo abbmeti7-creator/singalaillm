@@ -5,6 +5,7 @@ interface ChatErrorProps {
   message?: string;
   onRetry: () => void;
   onNewChat?: () => void;
+  onEdit?: () => void;
   retrying?: boolean;
 }
 
@@ -12,6 +13,7 @@ export default function ChatError({
   message = "دریافت پاسخ ناموفق بود. لطفاً دوباره تلاش کنید.",
   onRetry,
   onNewChat,
+  onEdit,
   retrying = false,
 }: ChatErrorProps) {
   if (retrying) {
@@ -51,7 +53,7 @@ export default function ChatError({
 
           <button
             type="button"
-            onClick={onNewChat ?? onRetry}
+            onClick={onEdit ?? onNewChat ?? onRetry}
             className="mt-4 inline-flex items-center
                        gap-2 rounded-xl bg-indigo-600
                        px-4 py-2.5 text-sm font-medium
@@ -60,8 +62,8 @@ export default function ChatError({
                        disabled:cursor-not-allowed
                        disabled:opacity-50"
           >
-            {!onNewChat && <RefreshCw size={16} aria-hidden="true" />}
-            {onNewChat ? "گفت‌وگوی جدید" : "تلاش مجدد"}
+            {!onNewChat && !onEdit && <RefreshCw size={16} aria-hidden="true" />}
+            {onEdit ? "ویرایش پیام" : onNewChat ? "گفت‌وگوی جدید" : "تلاش مجدد"}
           </button>
 
         </div>
