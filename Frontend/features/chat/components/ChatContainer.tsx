@@ -88,6 +88,13 @@ export default function ChatContainer() {
   const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
+  useEffect(() => {
+    const href = theme === "dark" ? "/favicon.ico?theme=dark" : "/favicon-light.ico";
+    for (const favicon of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')) {
+      favicon.href = href;
+    }
+  }, [theme]);
+
   function handleToggleTheme() {
     const next = getTheme() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next;
