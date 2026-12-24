@@ -11,13 +11,21 @@ const answerParts = [
   "### مرحله اول: مشخص کردن سیگنال‌ها\n\n",
   "ابتدا سیگنال ورودی را با x(t) و پاسخ ضربه سیستم را با h(t) مشخص می‌کنیم.\n\n",
   "### مرحله دوم: معکوس کردن و انتقال زمانی\n\n",
-  String.raw`$$h(t-\tau)$$` + "\n\n",
+  String.raw`$$
+h(t-\tau)
+$$` + "\n\n",
   "### مرحله سوم: ضرب دو سیگنال\n\n",
-  String.raw`$$x(\tau)h(t-\tau)$$` + "\n\n",
+  String.raw`$$
+x(\tau)h(t-\tau)
+$$` + "\n\n",
   "### مرحله چهارم: محاسبه انتگرال\n\n",
-  String.raw`$$y(t)=\int_{-\infty}^{+\infty}x(\tau)h(t-\tau)d\tau$$` + "\n\n",
+  String.raw`$$
+y(t)=\int_{-\infty}^{+\infty}x(\tau)h(t-\tau)d\tau
+$$` + "\n\n",
   "## جواب نهایی\n\n",
-  String.raw`$$\boxed{y(t)=x(t)\ast h(t)}$$` + "\n\n",
+  String.raw`$$
+\boxed{y(t)=x(t)\ast h(t)}
+$$` + "\n\n",
   "این نمونه صرفاً برای تست نمایش فرمول و مراحل حل است؛ پاسخ واقعی به سؤال شما نیست.",
 ];
 
@@ -36,6 +44,12 @@ function unwrapData(payload: JsonRecord): JsonRecord {
 async function readPayload(response: Response): Promise<JsonRecord> {
   const body: unknown = await response.json().catch(() => ({}));
   return asRecord(body) ?? {};
+}
+
+export class ChatHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
 }
 
 function getApiError(payload: JsonRecord, status: number): string {
@@ -194,7 +208,7 @@ export async function createConversation(
   const data = unwrapData(payload);
 
   if (!response.ok) {
-    throw new Error(getApiError(payload, response.status));
+    throw new ChatHttpError(getApiError(payload, response.status), response.status);
   }
 
   if (
@@ -233,7 +247,7 @@ export async function requestChatMessage(
   );
 
   if (!response.ok) {
-    throw new Error(getApiError(payload, response.status));
+    throw new ChatHttpError(getApiError(payload, response.status), response.status);
   }
 
   return parseChatResponse(payload, conversationId);

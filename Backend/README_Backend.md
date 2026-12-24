@@ -54,7 +54,7 @@
 |---|---|---|
 | `NODE_ENV` | `development` | محیط اجرا (`development` \| `production` \| `test`) |
 | `PORT` | `3000` | پورت HTTP سرور |
-| `CORS_ORIGIN` | `http://localhost:5173` | دامنه‌ی مجاز فرانت با `credentials: true` |
+| `CORS_ORIGIN` | `http://localhost:3001` | دامنه‌ی مجاز فرانت با `credentials: true` |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `localhost`, `5434`, `signals`, `signals`, `signals` | اتصال PostgreSQL |
 | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | اتصال Redis برای BullMQ |
 | `SESSION_SECRET` | **الزامی** (حداقل ۳۲ کاراکتر) | کلید امضای کوکی `httpOnly` نشست (`sid`) |

@@ -103,10 +103,6 @@ export default function MessageContent({
         [&_pre]:p-4
         [&_pre]:text-left
         [&_pre]:[direction:ltr]
-
-        [&_.katex-display]:w-full
-        [&_.katex-display]:text-center
-        [&_.katex-display]:[direction:ltr]
       "
     >
       <ReactMarkdown

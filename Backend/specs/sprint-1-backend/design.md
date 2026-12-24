@@ -282,7 +282,7 @@ export interface AiProvider {
 |----------|--------------------|-------|
 | `NODE_ENV` | `development` | `development` \| `production` \| `test` |
 | `PORT` | `3000` | HTTP port |
-| `CORS_ORIGIN` | `http://localhost:5173` | Allowed frontend origin |
+| `CORS_ORIGIN` | `http://localhost:3001` | Allowed frontend origin |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `localhost`, `5433`, `signals`, `signals`, `signals` | PostgreSQL connection (host port `5433` mapped to container `5432` because local `5432` is occupied) |
 | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Redis for BullMQ |
 | `SESSION_SECRET` | **required** (min 32 chars) | Signed cookie secret |

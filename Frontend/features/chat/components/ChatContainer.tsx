@@ -49,19 +49,23 @@ export default function ChatContainer() {
     conversationHistory,
     openConversation,
     isLoading,
+    isRetrying,
     isRestoring,
     errorMessage,
+    requiresNewChat,
+    canEditFailedMessage,
+    editFailedMessage,
     send,
     retry,
     reset,
     startNewConversation,
   } = useChat();
 
-  const hasSentMessage = messages.some(
-    (message) =>
-      message.role === "user" &&
-      message.status === "sent"
-  );
+  const [editDraft, setEditDraft] = useState<{ conversationId: string | null; text: string; revision: number } | null>(null);
+  const activeDraft = editDraft?.conversationId === conversationId ? editDraft : null;
+  const composerKey = `${conversationId ?? "new"}-${activeDraft?.revision ?? 0}`;
+
+  const hasUserMessage = messages.some((message) => message.role === "user");
 
   const {
     selectFile,
@@ -83,6 +87,13 @@ export default function ChatContainer() {
   const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number } | null>(null);
   const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
+
+  useEffect(() => {
+    const href = theme === "dark" ? "/favicon.ico?theme=dark" : "/favicon-light.ico";
+    for (const favicon of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')) {
+      favicon.href = href;
+    }
+  }, [theme]);
 
   function handleToggleTheme() {
     const next = getTheme() === "dark" ? "light" : "dark";
@@ -149,8 +160,15 @@ export default function ChatContainer() {
 
   function handleSend(content: string): boolean {
     if (!send(content)) return false;
+    setEditDraft(null);
     followRef.current = true;
     return true;
+  }
+
+  function handleEditFailedMessage() {
+    const text = editFailedMessage();
+    if (text === null) return;
+    setEditDraft((previous) => ({ conversationId, text, revision: (previous?.revision ?? 0) + 1 }));
   }
 
   function handleRetry() {
@@ -377,7 +395,7 @@ export default function ChatContainer() {
 
               <div className="w-full max-w-[650px]">
                 <ChatInput
-                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  attachment={!hasUserMessage && (activeFile || selectionError) && (
                   <div className="signal-composer-attachment">
                     <PdfUploadCard
                       file={activeFile}
@@ -396,7 +414,8 @@ export default function ChatContainer() {
                     />
                   </div>
                 )}
-                  key={conversationId ?? "new"}
+                  key={composerKey}
+                  initialMessage={activeDraft?.text}
                   variant="welcome"
                   onSend={handleSend}
                   onPickFile={() => libraryInputRef.current?.click()}
@@ -448,15 +467,17 @@ export default function ChatContainer() {
                   onOpenSourcePage={(page) => setPdfViewerTarget({ page })}
                 />
 
-                {errorMessage && (
+                {(errorMessage || isRetrying) && (
                   <ChatError
-                    message={errorMessage}
+                    message={errorMessage ?? undefined}
                     onRetry={handleRetry}
-                    retrying={isLoading}
+                    onNewChat={requiresNewChat ? handleNewChat : undefined}
+                    onEdit={canEditFailedMessage ? handleEditFailedMessage : undefined}
+                    retrying={isRetrying}
                   />
                 )}
 
-                {isLoading && !messages.some((message) => message.status === "streaming") && (
+                {isLoading && !isRetrying && !messages.some((message) => message.status === "streaming") && (
                   <div
                     role="status"
                     className="mt-7 flex items-center justify-end gap-2"
@@ -478,7 +499,7 @@ export default function ChatContainer() {
 
               <div className="mx-auto w-full max-w-[760px]">
                 <ChatInput
-                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  attachment={!hasUserMessage && (activeFile || selectionError) && (
                   <div className="signal-composer-attachment">
                     <PdfUploadCard
                       file={activeFile}
@@ -497,7 +518,8 @@ export default function ChatContainer() {
                     />
                   </div>
                 )}
-                  key={conversationId ?? "new"}
+                  key={composerKey}
+                  initialMessage={activeDraft?.text}
                   variant="conversation"
                   onSend={handleSend}
                   onPickFile={() => libraryInputRef.current?.click()}
@@ -513,6 +535,23 @@ export default function ChatContainer() {
         )}
 
       </div>
+
+      <details className="signal-quick-help">
+        <summary aria-label="راهنمای Signal AI" title="راهنمای Signal AI">
+          <span className="signal-quick-help-mark" dir="ltr" aria-hidden="true">
+            {[22.5, 50, 82.5, 42.5, 100, 67.5, 30].map((height) => (
+              <span key={height} style={{ height: `${height}%` }} />
+            ))}
+          </span>
+        </summary>
+        <div className="signal-quick-help-panel">
+          <h2>راهنمای Signal AI</h2>
+          <ol>
+            <li>با دکمهٔ سنجاق یک PDF انتخاب کن.</li>
+            <li>وقتی فایل آماده شد، سؤالت رو دربارهٔ جزوه بپرس.</li>
+          </ol>
+        </div>
+      </details>
 
       {pdfViewerTarget && (
         <PdfViewerModal

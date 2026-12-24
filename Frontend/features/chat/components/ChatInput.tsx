@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   ArrowUp,
@@ -8,12 +8,18 @@ import {
   Mic,
 } from "lucide-react";
 
+import { MAX_CHAT_MESSAGE_LENGTH } from "../types/chat.types";
+
+const MAX_TEXTAREA_HEIGHT = 164;
+const MESSAGE_FIELD_BORDER_WIDTH = 2;
+
 interface ChatInputProps {
   onSend: (content: string) => boolean;
   onPickFile: () => void;
   attachment?: ReactNode;
   disabled?: boolean;
   canSendMessage?: boolean;
+  initialMessage?: string;
   variant?: "welcome" | "conversation";
 }
 
@@ -33,15 +39,27 @@ interface SpeechRecognitionInstance {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
+const subscribeSpeechSupport = () => () => {};
+const hasSpeechSupport = () => {
+  const browser = window as Window & {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  };
+  return typeof (browser.SpeechRecognition ?? browser.webkitSpeechRecognition) === "function";
+};
+const noSpeechSupportOnServer = () => false;
+
 export default function ChatInput({
   onSend,
   onPickFile,
   attachment,
   disabled = false,
   canSendMessage = true,
+  initialMessage = "",
   variant = "welcome",
 }: ChatInputProps) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(initialMessage);
+  const speechSupported = useSyncExternalStore(subscribeSpeechSupport, hasSpeechSupport, noSpeechSupportOnServer);
   const [isListening, setIsListening] = useState(false);
   const chatTextareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
@@ -81,7 +99,7 @@ export default function ChatInput({
         .join(" ");
 
       setMessage((previous) =>
-        [previous, transcript].filter(Boolean).join(" "),
+        [previous, transcript].filter(Boolean).join(" ").slice(0, MAX_CHAT_MESSAGE_LENGTH),
       );
     };
 
@@ -102,7 +120,7 @@ export default function ChatInput({
 
   function handleSend() {
     const text = message.trim();
-    if (!text || disabled || !canSendMessage) return;
+    if (!text || text.length > MAX_CHAT_MESSAGE_LENGTH || disabled || !canSendMessage) return;
 
     recognitionRef.current?.stop();
     recognitionRef.current = null;
@@ -119,10 +137,9 @@ export default function ChatInput({
       if (!textarea) return;
       textarea.style.overflowY = "hidden";
       textarea.style.height = "0px";
-      const max = 164;
       const height = textarea.scrollHeight;
-      textarea.style.height = `${Math.min(height, max)}px`;
-      textarea.style.overflowY = height > max ? "auto" : "hidden";
+      textarea.style.height = `${Math.min(height, MAX_TEXTAREA_HEIGHT)}px`;
+      textarea.style.overflowY = height > MAX_TEXTAREA_HEIGHT ? "auto" : "hidden";
     }
 
     resize();
@@ -139,7 +156,7 @@ export default function ChatInput({
   }, [message, variant]);
 
   const buttonSize = "clamp(36px, 8vw, 48px)";
-  const border = "2px solid var(--accent, #8280ff)";
+  const border = `${MESSAGE_FIELD_BORDER_WIDTH}px solid var(--accent, #8280ff)`;
   const circle: CSSProperties = {
     display: "flex",
     alignItems: "center",
@@ -191,6 +208,7 @@ export default function ChatInput({
           justifyContent: "flex-end",
           flex: "0 0 auto",
           width: attachment ? "clamp(68px, 12vw, 84px)" : buttonSize,
+          maxHeight: MAX_TEXTAREA_HEIGHT + 2 * MESSAGE_FIELD_BORDER_WIDTH,
           minWidth: 0,
           gap: 6,
         }}
@@ -228,6 +246,7 @@ export default function ChatInput({
           ref={chatTextareaRef}
           dir="rtl"
           value={message}
+          maxLength={MAX_CHAT_MESSAGE_LENGTH}
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -245,7 +264,7 @@ export default function ChatInput({
             minWidth: 0,
             height: `calc(${buttonSize} - 4px)`,
             minHeight: `calc(${buttonSize} - 4px)`,
-            maxHeight: 164,
+            maxHeight: MAX_TEXTAREA_HEIGHT,
             boxSizing: "border-box",
             padding: "clamp(4px, calc(4vw - 14px), 10px) 12px",
             margin: 0,
@@ -265,17 +284,19 @@ export default function ChatInput({
         />
       </div>
 
-      <button
-        type="button"
-        title="ورودی صوتی"
-        aria-label="ورودی صوتی"
-        aria-pressed={isListening}
-        onClick={handleVoice}
-        disabled={disabled || !canSendMessage}
-        style={{ ...circle, background: isListening ? "rgba(130, 128, 255, .2)" : "transparent" }}
-      >
-        <Mic size={21} />
-      </button>
+      {speechSupported && (
+        <button
+          type="button"
+          title="ورودی صوتی"
+          aria-label="ورودی صوتی"
+          aria-pressed={isListening}
+          onClick={handleVoice}
+          disabled={disabled || !canSendMessage}
+          style={{ ...circle, background: isListening ? "rgba(130, 128, 255, .2)" : "transparent" }}
+        >
+          <Mic size={21} />
+        </button>
+      )}
 
       <button
         type="submit"

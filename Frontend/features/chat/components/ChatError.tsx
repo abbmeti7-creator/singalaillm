@@ -4,14 +4,27 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 interface ChatErrorProps {
   message?: string;
   onRetry: () => void;
+  onNewChat?: () => void;
+  onEdit?: () => void;
   retrying?: boolean;
 }
 
 export default function ChatError({
   message = "دریافت پاسخ ناموفق بود. لطفاً دوباره تلاش کنید.",
   onRetry,
+  onNewChat,
+  onEdit,
   retrying = false,
 }: ChatErrorProps) {
+  if (retrying) {
+    return (
+      <div role="status" dir="rtl" className="mt-5 flex items-center gap-2 text-sm text-[var(--muted)]">
+        <RefreshCw size={16} aria-hidden="true" className="motion-safe:animate-spin" />
+        در حال تلاش مجدد برای دریافت پاسخ…
+      </div>
+    );
+  }
+
   return (
     <div
       dir="rtl"
@@ -40,8 +53,7 @@ export default function ChatError({
 
           <button
             type="button"
-            onClick={onRetry}
-            disabled={retrying}
+            onClick={onEdit ?? onNewChat ?? onRetry}
             className="mt-4 inline-flex items-center
                        gap-2 rounded-xl bg-indigo-600
                        px-4 py-2.5 text-sm font-medium
@@ -50,12 +62,8 @@ export default function ChatError({
                        disabled:cursor-not-allowed
                        disabled:opacity-50"
           >
-            <RefreshCw
-              size={16}
-              className={retrying ? "animate-spin" : ""}
-            />
-
-            {retrying ? "در حال تلاش مجدد..." : "تلاش مجدد"}
+            {!onNewChat && !onEdit && <RefreshCw size={16} aria-hidden="true" />}
+            {onEdit ? "ویرایش پیام" : onNewChat ? "گفت‌وگوی جدید" : "تلاش مجدد"}
           </button>
 
         </div>

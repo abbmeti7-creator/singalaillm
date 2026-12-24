@@ -366,33 +366,24 @@ button:not(:disabled) {
 }
 
 .math-content .katex-display {
-  display: block !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
-  direction: ltr !important;
-  text-align: center !important;
-  margin: 20px auto !important;
+  display: flex;
+  direction: ltr;
+  margin: 20px 0;
   padding: 12px 0;
   overflow-x: auto;
   overflow-y: hidden;
 }
 
 .math-content .katex-display > .katex {
-  display: inline-block !important;
-  direction: ltr !important;
-  text-align: initial !important;
-  max-width: 100%;
-  margin: 0 auto !important;
+  flex: none;
+  text-align: left;
+  /* Center short formulas while keeping the start of wide formulas visible. */
+  margin-inline: auto;
 }
 
 .math-content .katex {
-  direction: ltr !important;
+  direction: ltr;
   unicode-bidi: isolate;
-}
-
-.math-content p:has(> .katex) {
-  text-align: center !important;
-  direction: ltr !important;
 }
 
 /* Scrollbar */
@@ -690,7 +681,6 @@ button:not(:disabled) {
    Native progressive enhancement; existing radii are the fallback. */
 @supports (corner-shape: squircle) {
   .signal-app :is(
-    [data-signal-field="v3"],
     [data-signal-field="v3"] > div > div,
     .signal-chat-field,
     .signal-attachment-chip,
@@ -1041,7 +1031,9 @@ button:not(:disabled) {
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
-  display: block !important;
+  display: flex !important;
+  flex-direction: column;
+  min-height: 0;
   margin: 0 !important;
 }
 
@@ -1050,6 +1042,7 @@ button:not(:disabled) {
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
+  min-height: 0;
   box-sizing: border-box;
   padding: 5px !important;
   margin: 0 !important;
@@ -1062,6 +1055,9 @@ button:not(:disabled) {
   flex-direction: column !important;
   align-items: center !important;
   gap: 3px !important;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 [data-signal-composer] .signal-attachment-rail
@@ -1088,14 +1084,16 @@ button:not(:disabled) {
 
 [data-signal-composer] .signal-attachment-rail
 .signal-upload-icon {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
   border-radius: 8px;
 }
 
 [data-signal-composer] .signal-attachment-rail
-.signal-upload-meta {
+.signal-upload-meta,
+[data-signal-composer] .signal-attachment-rail
+.signal-upload-mode {
   display: none;
 }
 
@@ -1113,6 +1111,7 @@ button:not(:disabled) {
 [data-signal-composer] .signal-attachment-rail
 .signal-upload-actions {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   justify-content: center !important;
   gap: 3px !important;
@@ -1137,6 +1136,7 @@ button:not(:disabled) {
 }
 
 [data-signal-composer] [data-signal-field] {
+  corner-shape: round;
   flex: 1 1 0% !important;
   min-width: 0 !important;
 }
@@ -1189,4 +1189,89 @@ button:not(:disabled) {
 .signal-attachment-remove:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+
+/* Chat quick help */
+
+.signal-quick-help {
+  position: fixed;
+  inset: auto auto max(16px, env(safe-area-inset-bottom)) 16px;
+  z-index: 8;
+}
+
+.signal-quick-help summary {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--app-fg);
+  background: var(--composer-bg);
+}
+
+.signal-quick-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.signal-quick-help summary:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 3px;
+}
+
+.signal-quick-help-mark {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 23px;
+}
+
+.signal-quick-help-mark > span {
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #6745c8, #45249d);
+}
+
+:root[data-theme="dark"] .signal-quick-help-mark > span {
+  background: linear-gradient(180deg, #d5c7ff, #8e79ff);
+}
+
+.signal-quick-help-panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: min(280px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--app-bg);
+  color: var(--app-fg);
+  box-shadow: 0 7px 20px rgb(0 0 0 / 15%);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.signal-quick-help-panel h2 {
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.signal-quick-help-panel ol {
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: decimal;
+}
+
+@media (width < 56rem) {
+  .signal-quick-help {
+    inset: 6px auto auto 12px;
+  }
+
+  .signal-quick-help-panel {
+    top: calc(100% + 10px);
+    bottom: auto;
+  }
 }

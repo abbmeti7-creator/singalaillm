@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ChatHttpError,
   createConversation,
   getChatMode,
   requestChatMessage,
@@ -21,7 +22,12 @@ import type {
   ChatRequest,
   ChatResponse,
 } from "../types/chat.types";
+import { MAX_CHAT_MESSAGE_LENGTH } from "../types/chat.types";
 import type { ActivePdfFile } from "../types/file.types";
+
+function canRetryRequest(pending: PendingChatRequest): boolean {
+  return pending.retryable !== false && pending.request.content.length <= MAX_CHAT_MESSAGE_LENGTH;
+}
 
 function createId(): string {
   return globalThis.crypto?.randomUUID?.()
@@ -96,6 +102,10 @@ function splitRevealChunks(content: string): string[] {
 
 export function useChat() {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [revealingAnswer, setRevealingAnswer] = useState<{
+    id: string;
+    content: string;
+  } | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [remoteConversationId, setRemoteConversationId] = useState<string | null>(null);
   const [activeFileNames, setActiveFileNames] = useState<string[]>([]);
@@ -140,10 +150,13 @@ export function useChat() {
       updatedAt: Date.now(),
     } : file ?? null);
     setMessages(restoredMessages);
+    setRevealingAnswer(null);
     setCreatedAt(snapshot.createdAt);
     setPendingRequest(pending);
     setErrorMessage(pending
-      ? snapshot.errorMessage ?? "درخواست قبلی کامل نشد. برای ادامه، دوباره تلاش کنید."
+      ? pending.request.content.length > MAX_CHAT_MESSAGE_LENGTH
+        ? "پیام قبلی طولانی‌تر از حد مجاز است. پیام را ویرایش کنید."
+        : snapshot.errorMessage ?? "درخواست قبلی کامل نشد."
       : null);
     setIsLoading(false);
   }, []);
@@ -255,13 +268,17 @@ export function useChat() {
       const answer = response.assistantMessage;
       assistantId = answer.id;
 
+      // The response is complete. Persist it while the UI reveals it gradually.
       const chunks = splitRevealChunks(answer.content);
       setMessages((previous) => [...previous, {
         id: answer.id,
         role: "assistant",
-        content: "",
-        status: "streaming",
+        content: answer.content,
+        status: "completed",
+        sources: answer.citations,
       }]);
+      setPendingRequest(null);
+      setErrorMessage(null);
 
       let content = "";
       for (let index = 0; index < chunks.length; index++) {
@@ -269,23 +286,10 @@ export function useChat() {
         if (controller.signal.aborted) return;
 
         content += chunks[index];
-        const displayedContent = content;
-        const finished = index === chunks.length - 1;
-
-        setMessages((previous) => previous.map((message) =>
-          message.id === answer.id
-            ? {
-                ...message,
-                content: displayedContent,
-                status: finished ? "completed" : "streaming",
-                sources: finished ? answer.citations : undefined,
-              }
-            : message,
-        ));
+        if (index < chunks.length - 1) {
+          setRevealingAnswer({ id: answer.id, content });
+        }
       }
-
-      setPendingRequest(null);
-      setErrorMessage(null);
     } catch (error) {
       if (controller.signal.aborted) return;
 
@@ -301,14 +305,20 @@ export function useChat() {
           : message,
       ));
 
-      failed.current = pending;
-      setPendingRequest(pending);
+      const failedRequest = {
+        ...pending,
+        httpStatus: error instanceof ChatHttpError ? error.status : undefined,
+        retryable: !(error instanceof ChatHttpError && [400, 401, 403, 404].includes(error.status)),
+      };
+      failed.current = failedRequest;
+      setPendingRequest(failedRequest);
       setErrorMessage(
         error instanceof Error ? error.message : "دریافت پاسخ ناموفق بود.",
       );
     } finally {
       if (active.current === controller) {
         active.current = null;
+        setRevealingAnswer(null);
         setIsLoading(false);
       }
     }
@@ -316,7 +326,7 @@ export function useChat() {
 
   function send(content: string): boolean {
     const trimmed = content.trim();
-    if (!trimmed || isRestoring || activeFile?.status !== "ready" || active.current || failed.current) return false;
+    if (!trimmed || trimmed.length > MAX_CHAT_MESSAGE_LENGTH || isRestoring || activeFile?.status !== "ready" || active.current || failed.current) return false;
     const currentConversationId = conversationRef.current ?? createId();
 
     if (!conversationRef.current) {
@@ -348,10 +358,25 @@ export function useChat() {
     return true;
   }
 
-  function retry() {
-    if (!failed.current || active.current || isRestoring) return;
+  const canEditFailedMessage = pendingRequest !== null && (
+    pendingRequest.httpStatus === 400 ||
+    pendingRequest.request.content.length > MAX_CHAT_MESSAGE_LENGTH
+  );
 
+  function editFailedMessage(): string | null {
     const pending = failed.current;
+    if (!pending || !canEditFailedMessage || active.current || isRestoring) return null;
+
+    failed.current = null;
+    setPendingRequest(null);
+    setErrorMessage(null);
+    setMessages((previous) => previous.filter((message) => message.id !== pending.request.clientMessageId));
+    return pending.request.content.slice(0, MAX_CHAT_MESSAGE_LENGTH);
+  }
+
+  function retry() {
+    const pending = failed.current;
+    if (!pending || !canRetryRequest(pending) || active.current || isRestoring) return;
     void run({ ...pending, attempt: pending.attempt + 1 });
   }
 
@@ -404,6 +429,7 @@ export function useChat() {
     setActiveFileId(fileId);
     setActiveFile(null);
     setMessages([]);
+    setRevealingAnswer(null);
     setPendingRequest(null);
     setIsLoading(false);
     setErrorMessage(null);
@@ -428,8 +454,14 @@ export function useChat() {
     conversationHistory.unshift({ id: conversationId, title: conversationTitle });
   }
 
+  const visibleMessages = revealingAnswer
+    ? messages.map((message): Message => message.id === revealingAnswer.id
+      ? { ...message, content: revealingAnswer.content, status: "streaming", sources: undefined }
+      : message)
+    : messages;
+
   return {
-    messages,
+    messages: visibleMessages,
     conversationId,
     remoteConversationId,
     activeFileNames,
@@ -440,8 +472,12 @@ export function useChat() {
     conversationHistory,
     openConversation,
     isLoading,
+    isRetrying: isLoading && (pendingRequest?.attempt ?? 0) > 0,
     isRestoring,
     errorMessage,
+    requiresNewChat: pendingRequest !== null && !canEditFailedMessage && !canRetryRequest(pendingRequest),
+    canEditFailedMessage,
+    editFailedMessage,
     send,
     retry,
     reset: () => startNewConversation(),
