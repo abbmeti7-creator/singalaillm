@@ -681,7 +681,6 @@ button:not(:disabled) {
    Native progressive enhancement; existing radii are the fallback. */
 @supports (corner-shape: squircle) {
   .signal-app :is(
-    [data-signal-field="v3"],
     [data-signal-field="v3"] > div > div,
     .signal-chat-field,
     .signal-attachment-chip,
@@ -1128,6 +1127,7 @@ button:not(:disabled) {
 }
 
 [data-signal-composer] [data-signal-field] {
+  corner-shape: round;
   flex: 1 1 0% !important;
   min-width: 0 !important;
 }
