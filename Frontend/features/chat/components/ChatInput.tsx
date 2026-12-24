@@ -10,6 +10,9 @@ import {
 
 import { MAX_CHAT_MESSAGE_LENGTH } from "../types/chat.types";
 
+const MAX_TEXTAREA_HEIGHT = 164;
+const MESSAGE_FIELD_BORDER_WIDTH = 2;
+
 interface ChatInputProps {
   onSend: (content: string) => boolean;
   onPickFile: () => void;
@@ -134,10 +137,9 @@ export default function ChatInput({
       if (!textarea) return;
       textarea.style.overflowY = "hidden";
       textarea.style.height = "0px";
-      const max = 164;
       const height = textarea.scrollHeight;
-      textarea.style.height = `${Math.min(height, max)}px`;
-      textarea.style.overflowY = height > max ? "auto" : "hidden";
+      textarea.style.height = `${Math.min(height, MAX_TEXTAREA_HEIGHT)}px`;
+      textarea.style.overflowY = height > MAX_TEXTAREA_HEIGHT ? "auto" : "hidden";
     }
 
     resize();
@@ -154,7 +156,7 @@ export default function ChatInput({
   }, [message, variant]);
 
   const buttonSize = "clamp(36px, 8vw, 48px)";
-  const border = "2px solid var(--accent, #8280ff)";
+  const border = `${MESSAGE_FIELD_BORDER_WIDTH}px solid var(--accent, #8280ff)`;
   const circle: CSSProperties = {
     display: "flex",
     alignItems: "center",
@@ -206,6 +208,7 @@ export default function ChatInput({
           justifyContent: "flex-end",
           flex: "0 0 auto",
           width: attachment ? "clamp(68px, 12vw, 84px)" : buttonSize,
+          maxHeight: MAX_TEXTAREA_HEIGHT + 2 * MESSAGE_FIELD_BORDER_WIDTH,
           minWidth: 0,
           gap: 6,
         }}
@@ -261,7 +264,7 @@ export default function ChatInput({
             minWidth: 0,
             height: `calc(${buttonSize} - 4px)`,
             minHeight: `calc(${buttonSize} - 4px)`,
-            maxHeight: 164,
+            maxHeight: MAX_TEXTAREA_HEIGHT,
             boxSizing: "border-box",
             padding: "clamp(4px, calc(4vw - 14px), 10px) 12px",
             margin: 0,

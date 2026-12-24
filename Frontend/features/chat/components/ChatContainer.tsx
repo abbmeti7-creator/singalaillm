@@ -65,11 +65,7 @@ export default function ChatContainer() {
   const activeDraft = editDraft?.conversationId === conversationId ? editDraft : null;
   const composerKey = `${conversationId ?? "new"}-${activeDraft?.revision ?? 0}`;
 
-  const hasSentMessage = messages.some(
-    (message) =>
-      message.role === "user" &&
-      message.status === "sent"
-  );
+  const hasUserMessage = messages.some((message) => message.role === "user");
 
   const {
     selectFile,
@@ -392,7 +388,7 @@ export default function ChatContainer() {
 
               <div className="w-full max-w-[650px]">
                 <ChatInput
-                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  attachment={!hasUserMessage && (activeFile || selectionError) && (
                   <div className="signal-composer-attachment">
                     <PdfUploadCard
                       file={activeFile}
@@ -496,7 +492,7 @@ export default function ChatContainer() {
 
               <div className="mx-auto w-full max-w-[760px]">
                 <ChatInput
-                  attachment={!hasSentMessage && (activeFile || selectionError) && (
+                  attachment={!hasUserMessage && (activeFile || selectionError) && (
                   <div className="signal-composer-attachment">
                     <PdfUploadCard
                       file={activeFile}
@@ -532,6 +528,23 @@ export default function ChatContainer() {
         )}
 
       </div>
+
+      <details className="signal-quick-help">
+        <summary aria-label="راهنمای Signal AI" title="راهنمای Signal AI">
+          <span className="signal-quick-help-mark" dir="ltr" aria-hidden="true">
+            {[22.5, 50, 82.5, 42.5, 100, 67.5, 30].map((height) => (
+              <span key={height} style={{ height: `${height}%` }} />
+            ))}
+          </span>
+        </summary>
+        <div className="signal-quick-help-panel">
+          <h2>راهنمای Signal AI</h2>
+          <ol>
+            <li>با دکمهٔ سنجاق یک PDF انتخاب کن.</li>
+            <li>وقتی فایل آماده شد، سؤالت رو دربارهٔ جزوه بپرس.</li>
+          </ol>
+        </div>
+      </details>
 
       {pdfViewerTarget && (
         <PdfViewerModal

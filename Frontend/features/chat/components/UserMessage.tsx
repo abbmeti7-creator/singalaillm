@@ -24,7 +24,7 @@ export function UserMessage({
         <div
           className="
             min-w-0
-            rounded-[24px]
+            rounded-[28px]
             border-2
             border-[var(--accent)]
             bg-[var(--composer-bg)]

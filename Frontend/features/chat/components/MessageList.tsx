@@ -16,11 +16,7 @@ export default function MessageList({
   resolveDisabled?: boolean;
   onOpenSourcePage?: (page: number) => void;
 }) {
-  const firstSentMessageId = messages.find(
-    (message) =>
-      message.role === "user" &&
-      message.status === "sent"
-  )?.id;
+  const firstUserMessageId = messages.find((message) => message.role === "user")?.id;
 
   return (
     <div className="space-y-8">
@@ -28,7 +24,7 @@ export default function MessageList({
         message.role === "user" ? (
           <div key={message.id} className="space-y-3">
             {conversationFileName &&
-              message.id === firstSentMessageId && (
+              message.id === firstUserMessageId && (
                 <div dir="ltr" className="flex justify-start">
                   <button
                     type="button"
@@ -37,7 +33,7 @@ export default function MessageList({
                     aria-label={`مشاهده فایل ${conversationFileName}`}
                     className="
                       flex w-64 max-w-full items-center gap-3
-                      rounded-2xl border border-[var(--border)]
+                      rounded-full border border-[var(--border)]
                       bg-[var(--composer-bg)] p-3
                       text-[var(--app-fg)]
                       transition-opacity hover:opacity-80
