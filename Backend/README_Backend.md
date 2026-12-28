@@ -33,18 +33,20 @@
 
 ---
 
-### تغییر بین `AI_PROVIDER=mock` و `AI_PROVIDER=openai`
+### تغییر بین `AI_PROVIDER=mock`، `AI_PROVIDER=openai_compat` و `AI_PROVIDER=openai`
 
-- **حالت آزمایشی (`AI_PROVIDER=mock`):** بدون نیاز به کلید OpenAI و بدون هزینه‌ی API کار می‌کند؛ پاسخ فارسی ساختاریافته شامل متن سؤال و تعداد پیام‌های پیشین برمی‌گرداند.
-- **حالت واقعی (`AI_PROVIDER=openai`):** در فایل `.env` مقادیر زیر را تنظیم کنید:
+- **حالت آزمایشی (`AI_PROVIDER=mock`):** بدون نیاز به کلید و بدون هزینه‌ی API کار می‌کند؛ پاسخ فارسی ساختاریافته شامل متن سؤال و تعداد پیام‌های پیشین برمی‌گرداند.
+- **حالت پروکسی‌های سازگار با OpenAI (`AI_PROVIDER=openai_compat` — مثل GapGPT):** صفحات PDF را روی سرور به تصویر رندر کرده و با مدل Vision به Markdown + LaTeX تبدیل می‌کند، با Embeddings بازیابی انجام می‌دهد و `citations` تأییدشده همراه با شماره‌صفحه‌ی واقعی (`page`) برمی‌گرداند:
   ```env
-  AI_PROVIDER=openai
+  AI_PROVIDER=openai_compat
+  OPENAI_BASE_URL=https://api.gapgpt.ir/v1
   OPENAI_API_KEY=sk-...
   OPENAI_MODEL=gpt-4.1-mini
+  OPENAI_EMBEDDING_MODEL=text-embedding-3-small
   ```
-  نام مدل منحصراً از متغیر `OPENAI_MODEL` خوانده می‌شود و در کد هاردکد نشده است.
+- **حالت رسمی OpenAI (`AI_PROVIDER=openai`):** از OpenAI Responses API + File Search استفاده می‌کند (`page` در این حالت `null` است).
 
-> **نکته درباره ارجاعات (`citations`):** در اسپرینت ۱ فایل‌ها از طریق OpenAI File Search ایندکس می‌شوند و شماره صفحه‌ی قطعی PDF توسط این سرویس تضمین نمی‌شود؛ بنابراین فیلد `page` در `citations` عمداً `null` برگردانده می‌شود تا هیچ شماره صفحه‌ای حدس زده نشود.
+> **نکته درباره تغییر پروایدر:** اگر فایلی با پروایدر دیگر (مثلاً `mock`) پردازش شده باشد و بعد `AI_PROVIDER` را عوض کنید، هنگام ساخت گفتگو یا ارسال پیام خطای `409 FILE_PROVIDER_MISMATCH` برمی‌گردد و می‌توانید همان فایل را با `POST /api/v1/files/:fileId/retry` مجدداً پردازش کنید.
 
 ---
 
@@ -62,13 +64,18 @@
 | `COOKIE_SECURE` | `false` | در محیط HTTPS روی `true` تنظیم شود |
 | `MAX_FILE_SIZE_MB` | `50` | حداکثر حجم مجاز فایل PDF |
 | `STORAGE_LOCAL_DIR` | `./storage` | مسیر ذخیره‌ی خصوصی فایل‌های PDF |
-| `AI_PROVIDER` | `mock` | انتخاب `mock` یا `openai` |
-| `OPENAI_API_KEY` | الزامی در حالت `openai` | کلید API سمت سرور |
-| `OPENAI_MODEL` | الزامی در حالت `openai` | نام مدل OpenAI (مثلاً `gpt-4.1-mini`) |
-| `OPENAI_TIMEOUT_MS` | `120000` | تایم‌اوت درخواست به OpenAI |
+| `AI_PROVIDER` | `mock` | انتخاب `mock`، `openai_compat` یا `openai` |
+| `OPENAI_BASE_URL` | خالی | آدرس پایه برای پروکسی‌های سازگار با OpenAI (مثلاً `https://api.gapgpt.ir/v1`) |
+| `OPENAI_API_KEY` | الزامی در حالت `openai` / `openai_compat` | کلید API سمت سرور |
+| `OPENAI_MODEL` | الزامی در حالت `openai` / `openai_compat` | نام مدل (مثلاً `gpt-4.1-mini`) |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | مدل Embedding برای بازیابی در `openai_compat` |
+| `OPENAI_TIMEOUT_MS` | `120000` | تایم‌اوت درخواست به سرویس AI |
 | `OPENAI_MAX_RETRIES` | `2` | تعداد تلاش مجدد SDK |
-| `AI_ENABLE_CODE_INTERPRETER` | `true` | فعال‌سازی ابزار محاسباتی برای تمرین‌ها |
+| `AI_ENABLE_CODE_INTERPRETER` | `true` | فعال‌سازی ابزار محاسباتی در `openai` |
 | `AI_HISTORY_LIMIT` | `20` | تعداد پیام‌های کامل قبلی در زمینه گفتگو |
+| `AI_VISION_CONCURRENCY` | `4` | تعداد صفحات موازی برای تبدیل Vision در `openai_compat` |
+| `AI_VISION_DETAIL` | `auto` | سطح جزئیات تصویر Vision (`low` \| `auto` \| `high`) |
+| `AI_MAX_CONTEXT_IMAGES` | `3` | حداکثر تعداد تصاویر صفحات مرتبط ارسالی به مدل در هر پاسخ |
 | `OPENAI_VECTOR_STORE_TTL_DAYS` | `30` | مدت نگهداری Vector Store در OpenAI |
 | `THROTTLE_TTL_MS` | `60000` | پنجره زمانی محدودیت نرخ (میلی‌ثانیه) |
 | `THROTTLE_LIMIT` | `60` | سقف کل درخواست‌ها در دقیقه به ازای هر نشست |

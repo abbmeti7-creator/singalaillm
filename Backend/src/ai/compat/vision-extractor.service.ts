@@ -184,8 +184,13 @@ export class VisionExtractorService {
 
   private stripOuterMarkdownFence(content: string): string {
     const trimmed = content.trim();
-    const match = trimmed.match(/^```(?:markdown|md)?\n([\s\S]*?)\n```$/i);
-    return (match ? match[1] : trimmed).trim();
+    if (/^```(?:markdown|md)?[ \t]*\r?\n/i.test(trimmed)) {
+      return trimmed
+        .replace(/^```(?:markdown|md)?[ \t]*\r?\n/i, '')
+        .replace(/\r?\n```[ \t]*$/, '')
+        .trim();
+    }
+    return trimmed;
   }
 
   private errorMessage(err: unknown): string {
