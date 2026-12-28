@@ -4,11 +4,13 @@ import type { Source } from "../types/chat.types";
 
 interface SourceReferenceProps {
   sources: Source[];
+  conversationFileId?: string | null;
   onOpenPage?: (page: number) => void;
 }
 
 export default function SourceReference({
   sources,
+  conversationFileId,
   onOpenPage,
 }: SourceReferenceProps) {
   if (!sources.length) return null;
@@ -50,6 +52,8 @@ export default function SourceReference({
               ? page
               : null;
 
+          const matchesFile = !source.fileId || source.fileId === conversationFileId;
+
           return (
             <div
               key={`${source.section}-${validPage !== null ? validPage : "no-page"}-${index}`}
@@ -86,7 +90,7 @@ export default function SourceReference({
                 )}
 
                 {validPage !== null && (
-                  onOpenPage ? (
+                  onOpenPage && matchesFile ? (
                     <button
                       type="button"
                       onClick={() => onOpenPage(validPage)}

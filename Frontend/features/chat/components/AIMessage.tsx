@@ -10,6 +10,7 @@ interface AIMessageProps {
   message: Message;
   onResolve?: (content: string) => boolean;
   resolveDisabled?: boolean;
+  conversationFileId?: string | null;
   onOpenSourcePage?: (page: number) => void;
 }
 
@@ -18,6 +19,7 @@ export function AIMessage({
   onResolve,
   resolveDisabled,
   onOpenSourcePage,
+  conversationFileId,
 }: AIMessageProps) {
   const segments = parseSignalPlotBlocks(message.content);
 
@@ -49,6 +51,7 @@ export function AIMessage({
         <SourceReference
           sources={message.sources}
           onOpenPage={onOpenSourcePage}
+          conversationFileId={conversationFileId}
         />
       )}
     </article>

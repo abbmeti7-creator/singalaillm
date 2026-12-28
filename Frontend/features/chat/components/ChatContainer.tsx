@@ -462,6 +462,7 @@ export default function ChatContainer() {
                 <MessageList
                   messages={messages}
                   conversationFileName={activeFile?.name}
+                  conversationFileId={activeFile?.id}
                   onResolve={process.env.NEXT_PUBLIC_CHAT_MODE !== "api" ? handleSend : undefined}
                   resolveDisabled={isLoading || isRestoring || isUploading || !!errorMessage || activeFile?.status !== "ready"}
                   onOpenSourcePage={(page) => setPdfViewerTarget({ page })}

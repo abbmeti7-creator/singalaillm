@@ -121,6 +121,7 @@ function parseCitations(value: unknown): Source[] {
 
     return [{
       section: title,
+      ...(typeof citation.fileId === "string" && citation.fileId ? { fileId: citation.fileId } : {}),
       page: validPage,
       ...(quote ? { quote } : {}),
     }];
