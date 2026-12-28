@@ -179,6 +179,10 @@ function parseChatResponse(
     throw new Error("پاسخ سرویس چت با قرارداد پیشنهادی API-04 مطابقت ندارد.");
   }
 
+  if (!assistant.content.trim()) {
+    throw new Error("سرویس چت پاسخ قابل‌نمایشی برنگرداند. لطفاً دوباره تلاش کنید.");
+  }
+
   return {
     conversationId: data.conversationId,
     userMessageId: data.userMessageId,
