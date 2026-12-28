@@ -8,6 +8,7 @@ import {
   Mic,
 } from "lucide-react";
 
+import "./PdfAttachment.css";
 import { MAX_CHAT_MESSAGE_LENGTH } from "../types/chat.types";
 
 const MAX_TEXTAREA_HEIGHT = 164;
@@ -139,6 +140,7 @@ export default function ChatInput({
       textarea.style.height = "0px";
       const height = textarea.scrollHeight;
       textarea.style.height = `${Math.min(height, MAX_TEXTAREA_HEIGHT)}px`;
+      textarea.form?.style.setProperty("--input-height", `${textarea.offsetHeight + 2 * MESSAGE_FIELD_BORDER_WIDTH}px`);
       textarea.style.overflowY = height > MAX_TEXTAREA_HEIGHT ? "auto" : "hidden";
     }
 
@@ -177,6 +179,7 @@ export default function ChatInput({
 
   return (
     <form
+      className="signal-pdf-composer"
       data-signal-composer="v3"
       data-variant={variant}
       dir="ltr"
@@ -199,32 +202,17 @@ export default function ChatInput({
         boxSizing: "border-box",
       }}
     >
-      <div
-        className="signal-attachment-rail"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "flex-end",
-          flex: "0 0 auto",
-          width: attachment ? "clamp(68px, 12vw, 84px)" : buttonSize,
-          maxHeight: MAX_TEXTAREA_HEIGHT + 2 * MESSAGE_FIELD_BORDER_WIDTH,
-          minWidth: 0,
-          gap: 6,
-        }}
+      {attachment}
+      <button
+        type="button"
+        aria-label="انتخاب جزوه PDF"
+        title="انتخاب جزوه PDF"
+        disabled={disabled}
+        onClick={onPickFile}
+        style={circle}
       >
-        {attachment}
-        <button
-          type="button"
-          aria-label="انتخاب جزوه PDF"
-          title="انتخاب جزوه PDF"
-          disabled={disabled}
-          onClick={onPickFile}
-          style={circle}
-        >
-          <Paperclip size={21} />
-        </button>
-      </div>
+        <Paperclip size={21} />
+      </button>
 
       <div
         dir="rtl"
@@ -269,7 +257,7 @@ export default function ChatInput({
             padding: "clamp(4px, calc(4vw - 14px), 10px) 12px",
             margin: 0,
             border: 0,
-            outlineOffset: -3,
+            outline: "none",
             borderRadius: 20,
             background: "transparent",
             color: "inherit",

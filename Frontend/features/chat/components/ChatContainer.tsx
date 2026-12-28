@@ -389,14 +389,14 @@ export default function ChatContainer() {
 
             <div className="flex w-full max-w-[700px] flex-col items-center gap-10">
 
-              <h1 className="signal-welcome-title">
+              <h1 className="signal-welcome-title signal-pdf-greeting">
                 سلام! در خدمتم.
               </h1>
 
               <div className="w-full max-w-[650px]">
                 <ChatInput
                   attachment={!hasUserMessage && (activeFile || selectionError) && (
-                  <div className="signal-composer-attachment">
+                  <div className="signal-pdf-wrapper">
                     <PdfUploadCard
                       file={activeFile}
                       selectionError={selectionError}
@@ -500,7 +500,7 @@ export default function ChatContainer() {
               <div className="mx-auto w-full max-w-[760px]">
                 <ChatInput
                   attachment={!hasUserMessage && (activeFile || selectionError) && (
-                  <div className="signal-composer-attachment">
+                  <div className="signal-pdf-wrapper">
                     <PdfUploadCard
                       file={activeFile}
                       selectionError={selectionError}
