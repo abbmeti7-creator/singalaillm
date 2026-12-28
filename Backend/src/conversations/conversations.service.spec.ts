@@ -18,7 +18,7 @@ function makeReadyConversation(): ConversationEntity {
     sessionId: 'sess-1',
     originalName: 'signals.pdf',
     status: FileStatus.READY,
-    providerVectorStoreId: 'vs-1',
+    providerVectorStoreId: 'mock_vs_1',
   });
   return Object.assign(new ConversationEntity(), {
     id: 'conv-1',
