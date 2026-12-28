@@ -62,6 +62,9 @@ export default function MessageContent({
         [&_h1]:font-bold
 
         [&_p]:mb-4
+        [&_.katex-error]:[direction:ltr]
+        [&_.katex-error]:[unicode-bidi:isolate]
+        [&_.katex-error]:[overflow-wrap:anywhere]
 
         [&_strong]:font-bold
 
