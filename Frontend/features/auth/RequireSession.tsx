@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { getApiBaseUrl } from "../../lib/api-base-url";
 
@@ -9,6 +10,7 @@ type SessionStatus = "checking" | "active" | "signed-out" | "unavailable";
 const sessionCheckInterval = 60_000;
 
 export default function RequireSession({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [status, setStatus] = useState<SessionStatus>("checking");
   const [retry, setRetry] = useState(0);
 
@@ -59,11 +61,15 @@ export default function RequireSession({ children }: { children: ReactNode }) {
     };
   }, [retry]);
 
+  useEffect(() => {
+    if (status === "signed-out") router.replace("/login");
+  }, [router, status]);
+
   if (status === "active") return children;
 
   const message = {
     checking: "در حال بررسی نشست…",
-    "signed-out": "برای ورود به گفت‌وگو، باید نشست فعالی داشته باشید.",
+    "signed-out": "در حال انتقال به صفحهٔ ورود…",
     unavailable: "بررسی نشست ممکن نبود. دوباره تلاش کنید.",
   }[status];
 
