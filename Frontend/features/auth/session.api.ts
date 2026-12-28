@@ -13,7 +13,7 @@ export class SessionApiError extends Error {
 }
 
 async function submitSessionRequest(
-  action: "login" | "logout",
+  action: "login" | "logout" | "register",
   credentials?: LoginCredentials,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -50,10 +50,12 @@ async function submitSessionRequest(
   if (action === "login" && (response.status === 400 || response.status === 401)) {
     throw new SessionApiError("ورود انجام نشد. ایمیل و گذرواژه را بررسی کنید.", response.status);
   }
-  const message = action === "login"
-    ? "ورود انجام نشد. دوباره تلاش کنید."
-    : "خروج انجام نشد. دوباره تلاش کنید.";
-  throw new SessionApiError(message, response.status);
+  const messages = {
+    login: "ورود انجام نشد. دوباره تلاش کنید.",
+    logout: "خروج انجام نشد. دوباره تلاش کنید.",
+    register: "ثبت‌نام انجام نشد. اطلاعات را بررسی کنید یا دوباره تلاش کنید.",
+  };
+  throw new SessionApiError(messages[action], response.status);
 }
 
 export function login({ email, password }: LoginCredentials, signal?: AbortSignal): Promise<void> {
@@ -62,4 +64,8 @@ export function login({ email, password }: LoginCredentials, signal?: AbortSigna
 
 export function logout(signal?: AbortSignal): Promise<void> {
   return submitSessionRequest("logout", undefined, signal);
+}
+
+export function register(credentials: LoginCredentials, signal?: AbortSignal): Promise<void> {
+  return submitSessionRequest("register", credentials, signal);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { getApiBaseUrl } from "../../lib/api-base-url";
 
@@ -69,7 +70,8 @@ export default function RequireSession({ children }: { children: ReactNode }) {
   return (
     <main className="grid min-h-dvh place-content-center gap-4 p-6 text-center" dir="rtl">
       <p role="status">{message}</p>
-      {status !== "checking" && (
+      {status === "signed-out" && <Link href="/login">ورود به حساب</Link>}
+      {status === "unavailable" && (
         <button
           type="button"
           className="mx-auto rounded-full border border-[var(--accent)] px-4 py-2"

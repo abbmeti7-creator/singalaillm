@@ -1,0 +1,90 @@
+.signal-account {
+  --account-ink: light-dark(#211b2a, #faf7ff);
+  --account-accent: light-dark(#564db1, #a59bf9);
+  --account-error: light-dark(#a51d35, #ff96aa);
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: clamp(24px, 5vh, 60px) 20px;
+  color: var(--account-ink);
+  background: radial-gradient(ellipse at center, light-dark(#e8cbee, #392d46), transparent 60%), var(--app-bg);
+}
+
+.signal-account-shell { width: min(100%, 420px); }
+.signal-account-shell h1 {
+  margin: 0 0 clamp(30px, 6vh, 62px);
+  text-align: center;
+  font-size: clamp(36px, 5vw, 48px);
+  font-weight: 650;
+}
+
+.signal-account-form { display: grid; gap: 20px; }
+.signal-account-row { position: relative; }
+.signal-account-field, .signal-account-submit, .signal-account-google {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  border: 2px solid #8e84ed;
+  border-radius: 999px;
+}
+
+.signal-account-field {
+  gap: 9px;
+  padding-inline: 15px;
+  background: light-dark(#ffffff24, #333333);
+  color: var(--account-accent);
+}
+
+.signal-account-field:focus-within { outline: 2px solid var(--account-accent); outline-offset: 3px; }
+.signal-account-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--account-ink);
+  direction: ltr;
+}
+.signal-account-field input:placeholder-shown { direction: rtl; }
+.signal-account-field input::placeholder { color: var(--account-accent); opacity: 1; }
+
+.signal-account-error, .signal-account-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--account-error);
+  font-size: 13px;
+}
+.signal-account-error { margin: 5px 12px 0; }
+.signal-account-notice { margin: 0; }
+.signal-account-error svg { flex: 0 0 auto; }
+
+@media (min-width: 1050px) {
+  .signal-account-error {
+    position: absolute;
+    inset-inline-end: calc(100% + 12px);
+    inset-inline-start: auto;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+    width: 228px;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
+}
+
+.signal-account-submit, .signal-account-google {
+  justify-content: center;
+  gap: 12px;
+  font-size: 19px;
+  font-weight: 600;
+}
+.signal-account-submit { margin-top: 16px; background: #283caa; color: white; }
+.signal-account-submit:disabled { opacity: .8; }
+.signal-account-google { margin-top: 20px; background: #fff; color: #283caa; }
+.signal-account-google:disabled { cursor: not-allowed; }
+.signal-account-google b { font: 800 24px/1 Arial, sans-serif; }
+.signal-account-switch { margin-top: 20px; text-align: center; }
+.signal-account-switch a { color: var(--account-accent); text-underline-offset: 3px; }
+.signal-account-switch a:hover { text-decoration: underline; }
