@@ -25,7 +25,7 @@ export interface StoredCitation {
   fileId: string | null;
   fileName: string;
   quote: string | null;
-  page: null;
+  page: number | null;
 }
 
 @Entity({ name: 'messages' })

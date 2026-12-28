@@ -26,6 +26,7 @@ export class OpenAiProvider implements AiProvider {
 
   constructor(private readonly configService: ConfigService) {
     const apiKey = this.configService.getOrThrow<string>('ai.openaiApiKey');
+    const baseURL = this.configService.get<string>('ai.openaiBaseUrl')?.trim();
     const timeout =
       this.configService.get<number>('ai.openaiTimeoutMs') ?? 120000;
     const maxRetries =
@@ -39,6 +40,7 @@ export class OpenAiProvider implements AiProvider {
 
     this.client = new OpenAI({
       apiKey,
+      ...(baseURL ? { baseURL } : {}),
       timeout,
       maxRetries,
     });
