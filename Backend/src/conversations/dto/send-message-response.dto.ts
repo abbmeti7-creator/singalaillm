@@ -25,10 +25,11 @@ export class CitationDto {
   @ApiPropertyOptional({
     type: Number,
     nullable: true,
-    example: null,
-    description: 'Always null in Sprint 1 when page number is not verified',
+    example: 5,
+    description:
+      'Verified 1-based PDF page number when available, or null when unverified',
   })
-  page!: null;
+  page!: number | null;
 }
 
 export class MessageItemDto {

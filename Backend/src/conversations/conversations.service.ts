@@ -2,7 +2,12 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThan, MoreThan, Repository } from 'typeorm';
-import { AI_PROVIDER, type AiProvider } from '../ai/ai-provider.interface';
+import {
+  AI_PROVIDER,
+  type AiProvider,
+  type AiProviderType,
+  isVectorStoreCompatibleWithProvider,
+} from '../ai/ai-provider.interface';
 import { PROMPT_VERSION } from '../ai/prompts/tutor.prompt';
 import { restorePdfFilename } from '../files/pdf-filename';
 import { AppError } from '../common/errors/app.error';
@@ -38,6 +43,7 @@ type IdempotentResolution =
 @Injectable()
 export class ConversationsService {
   private readonly historyLimit: number;
+  private readonly aiProviderType: AiProviderType;
 
   constructor(
     @InjectRepository(ConversationEntity)
@@ -52,6 +58,8 @@ export class ConversationsService {
     private readonly configService: ConfigService,
   ) {
     this.historyLimit = this.configService.get<number>('ai.historyLimit') ?? 20;
+    this.aiProviderType =
+      this.configService.get<AiProviderType>('ai.provider') ?? 'mock';
   }
 
   async createConversation(
@@ -75,6 +83,19 @@ export class ConversationsService {
         ErrorCode.FILE_NOT_READY,
         HttpStatus.CONFLICT,
         'فایل هنوز آماده نشده است.',
+      );
+    }
+
+    if (
+      !isVectorStoreCompatibleWithProvider(
+        this.aiProviderType,
+        file.providerVectorStoreId,
+      )
+    ) {
+      throw new AppError(
+        ErrorCode.FILE_PROVIDER_MISMATCH,
+        HttpStatus.CONFLICT,
+        'این فایل با ارائه‌دهندهٔ هوش مصنوعی دیگری پردازش شده است. لطفاً فایل را دوباره پردازش (retry) کنید.',
       );
     }
 
@@ -141,6 +162,19 @@ export class ConversationsService {
         ErrorCode.FILE_NOT_READY,
         HttpStatus.CONFLICT,
         'فایل هنوز آماده نشده است.',
+      );
+    }
+
+    if (
+      !isVectorStoreCompatibleWithProvider(
+        this.aiProviderType,
+        conversation.file.providerVectorStoreId,
+      )
+    ) {
+      throw new AppError(
+        ErrorCode.FILE_PROVIDER_MISMATCH,
+        HttpStatus.CONFLICT,
+        'این فایل با ارائه‌دهندهٔ هوش مصنوعی دیگری پردازش شده است. لطفاً فایل را دوباره پردازش (retry) کنید.',
       );
     }
 

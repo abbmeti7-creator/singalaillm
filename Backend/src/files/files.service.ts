@@ -1,9 +1,14 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { createHash, randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
+import {
+  type AiProviderType,
+  isVectorStoreCompatibleWithProvider,
+} from '../ai/ai-provider.interface';
 import { AppError } from '../common/errors/app.error';
 import { ErrorCode } from '../common/errors/error-codes.enum';
 import { FileEntity, FileStatus } from '../database/entities/file.entity';
@@ -21,6 +26,8 @@ export const FILE_PROCESSING_QUEUE = 'file-processing';
 
 @Injectable()
 export class FilesService {
+  private readonly aiProviderType: AiProviderType;
+
   constructor(
     @InjectRepository(FileEntity)
     private readonly fileRepo: Repository<FileEntity>,
@@ -29,7 +36,11 @@ export class FilesService {
     @InjectQueue(FILE_PROCESSING_QUEUE)
     private readonly fileQueue: Queue<FileProcessingJobData>,
     private readonly pdfValidator: PdfValidator,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.aiProviderType =
+      this.configService.get<AiProviderType>('ai.provider') ?? 'mock';
+  }
 
   async uploadFile(
     sessionId: string,
@@ -40,7 +51,9 @@ export class FilesService {
 
     const sha256 = createHash('sha256').update(validFile.buffer).digest('hex');
     const storageKey = `${randomUUID()}.pdf`;
-    const originalName = restorePdfFilename(validFile.originalname || 'document.pdf')
+    const originalName = restorePdfFilename(
+      validFile.originalname || 'document.pdf',
+    )
       .trim()
       .slice(0, 255);
 
@@ -109,15 +122,24 @@ export class FilesService {
       );
     }
 
-    if (file.status !== FileStatus.FAILED) {
+    const isProviderMismatched =
+      file.status === FileStatus.READY &&
+      !isVectorStoreCompatibleWithProvider(
+        this.aiProviderType,
+        file.providerVectorStoreId,
+      );
+
+    if (file.status !== FileStatus.FAILED && !isProviderMismatched) {
       throw new AppError(
         ErrorCode.FILE_NOT_READY,
         HttpStatus.CONFLICT,
-        'تنها فایل‌های ناموفق قابل پردازش مجدد هستند.',
+        'تنها فایل‌های ناموفق یا فایل‌های پردازش‌شده با ارائه‌دهندهٔ دیگر قابل پردازش مجدد هستند.',
       );
     }
 
     file.status = FileStatus.PROCESSING;
+    file.providerFileId = null;
+    file.providerVectorStoreId = null;
     file.errorMessage = null;
     await this.fileRepo.save(file);
 
