@@ -9,9 +9,11 @@ interface LibraryFile {
   createdAt: string;
 }
 
-interface LibraryPage {
+export interface LibraryPage {
   files: LibraryFile[];
-  nextCursor: string | null;
+  total: number;
+  offset: number;
+  limit: number;
 }
 
 export class LibraryApiError extends Error {
@@ -25,6 +27,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function validInteger(value: unknown, minimum: number): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= minimum;
+}
+
 function isLibraryFile(value: unknown): value is LibraryFile {
   return isRecord(value)
     && typeof value.fileId === "string" && value.fileId.length > 0
@@ -34,16 +40,15 @@ function isLibraryFile(value: unknown): value is LibraryFile {
     && typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt));
 }
 
-/** The list endpoint's page envelope and cursor are provisional until S2-BE-07 lands. */
 export async function listLibraryFiles({
-  cursor,
+  offset = 0,
   signal,
-}: { cursor?: string; signal?: AbortSignal } = {}): Promise<LibraryPage> {
+}: { offset?: number; signal?: AbortSignal } = {}): Promise<LibraryPage> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) throw new Error("Library API base URL is missing");
 
   const url = new URL(`${baseUrl}/api/v1/files`, window.location.origin);
-  if (cursor) url.searchParams.set("cursor", cursor);
+  url.searchParams.set("offset", String(offset));
 
   const timeout = AbortSignal.timeout(10_000);
   const response = await fetch(url, {
@@ -56,9 +61,9 @@ export async function listLibraryFiles({
 
   const body: unknown = await response.json();
   const data = isRecord(body) && "data" in body ? body.data : body;
-  if (!isRecord(data) || !Array.isArray(data.files) || !data.files.every(isLibraryFile)
-    || (data.nextCursor !== null && (typeof data.nextCursor !== "string" || !data.nextCursor))) {
+  if (!isRecord(data) || !Array.isArray(data.items) || !data.items.every(isLibraryFile)
+    || !validInteger(data.total, 0) || !validInteger(data.limit, 1) || !validInteger(data.offset, 0)) {
     throw new Error("Invalid library response");
   }
-  return { files: data.files, nextCursor: data.nextCursor };
+  return { files: data.items, total: data.total, limit: data.limit, offset: data.offset };
 }

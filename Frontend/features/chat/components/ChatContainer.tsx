@@ -13,6 +13,7 @@ import {
   Sun,
 } from "lucide-react";
 
+import { useRouter } from "next/navigation";
 import SignalMark from "../../SignalMark";
 import ChatInput from "./ChatInput";
 import ChatError from "./ChatError";
@@ -107,6 +108,12 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
     }
   }
   const chatRef = useRef<HTMLElement | null>(null);
+  const router = useRouter();
+  function openLibrary() {
+    if (process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true") router.push("/library");
+    else libraryInputRef.current?.click();
+  }
+
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
   const previewInputRef = useRef<HTMLInputElement | null>(null);
   const followRef = useRef(true);
@@ -220,7 +227,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
 
             <button
               type="button"
-              onClick={() => libraryInputRef.current?.click()}
+              onClick={openLibrary}
               disabled={isUploading || isRestoring}
               className="signal-sidebar-action"
             >
@@ -356,7 +363,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
             <button
               type="button"
               title="جزوه ها"
-              onClick={() => libraryInputRef.current?.click()}
+              onClick={openLibrary}
               disabled={isUploading || isRestoring}
             >
               <SquarePlus size={24} />
