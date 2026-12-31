@@ -11,6 +11,7 @@ import { configuration } from './config/configuration';
 import { envValidationSchema } from './config/env.validation';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DatabaseModule } from './database/database.module';
+import { FeedbackModule } from './feedback/feedback.module';
 import { FilesModule } from './files/files.module';
 import { HealthModule } from './health/health.module';
 import { SessionThrottlerGuard } from './sessions/session-throttler.guard';
@@ -52,6 +53,7 @@ import { SessionsModule } from './sessions/sessions.module';
     HealthModule,
     FilesModule,
     ConversationsModule,
+    FeedbackModule,
   ],
   providers: [
     {

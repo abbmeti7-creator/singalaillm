@@ -6,6 +6,7 @@ import { UserEntity } from './entities/user.entity';
 import { FileEntity } from './entities/file.entity';
 import { ConversationEntity } from './entities/conversation.entity';
 import { MessageEntity } from './entities/message.entity';
+import { MessageFeedbackEntity } from './entities/message-feedback.entity';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { MessageEntity } from './entities/message.entity';
           FileEntity,
           ConversationEntity,
           MessageEntity,
+          MessageFeedbackEntity,
         ],
         migrations: [__dirname + '/migrations/*{.ts,.js}'],
       }),
