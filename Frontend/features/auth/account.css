@@ -84,7 +84,6 @@
 .signal-account-submit:disabled { opacity: .8; }
 .signal-account-google { margin-top: 20px; background: #fff; color: #283caa; }
 .signal-account-google:disabled { cursor: not-allowed; }
-.signal-account-google b { font: 800 24px/1 Arial, sans-serif; }
 .signal-account-switch { margin-top: 20px; text-align: center; }
 .signal-account-switch a { color: var(--account-accent); text-underline-offset: 3px; }
 .signal-account-switch a:hover { text-decoration: underline; }

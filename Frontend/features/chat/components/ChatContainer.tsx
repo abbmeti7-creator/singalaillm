@@ -13,6 +13,7 @@ import {
   Sun,
 } from "lucide-react";
 
+import SignalMark from "../../SignalMark";
 import ChatInput from "./ChatInput";
 import ChatError from "./ChatError";
 import MessageList from "./MessageList";
@@ -390,7 +391,8 @@ export default function ChatContainer() {
             <div className="flex w-full max-w-[700px] flex-col items-center gap-10">
 
               <h1 className="signal-welcome-title signal-pdf-greeting">
-                سلام! در خدمتم.
+                <SignalMark />
+                <span>سلام! در خدمتم.</span>
               </h1>
 
               <div className="w-full max-w-[650px]">

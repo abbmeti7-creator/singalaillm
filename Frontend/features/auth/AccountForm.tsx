@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { login, register, SessionApiError } from "./session.api";
 import { validateRegistration } from "./registration.validation";
+import SignalMark from "../SignalMark";
 import "./account.css";
 
 type Field = "email" | "password" | "confirmation";
@@ -72,6 +73,7 @@ export default function AccountForm({ mode }: { mode: "login" | "register" }) {
   return (
     <main className="signal-account">
       <section className="signal-account-shell" aria-label={signup ? "ثبت‌نام" : "ورود"}>
+        {!signup && <SignalMark />}
         <h1>خوش آمدید</h1>
         <form className="signal-account-form" onSubmit={submit} noValidate aria-busy={pending}>
           {fields.map(({ name, label, autoComplete }) => {
@@ -107,8 +109,41 @@ export default function AccountForm({ mode }: { mode: "login" | "register" }) {
           </button>
         </form>
         <button className="signal-account-google" type="button" disabled title="هنوز فعال نیست">
-          ورود با گوگل <b aria-hidden="true">G</b>
+          ورود با گوگل
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.75 6c4.53-4.19 7.07-10.37 7.07-17.65Z" />
+            <path fill="#FBBC05" d="M10.53 28.59a14.43 14.43 0 0 1 0-9.18l-7.97-6.19a24 24 0 0 0 0 21.56l7.97-6.19Z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.75-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.97 6.19C6.51 42.62 14.62 48 24 48Z" />
+          </svg>
         </button>
+        {!signup &&
+          process.env.NODE_ENV === "development" &&
+          process.env.NEXT_PUBLIC_CHAT_DEMO === "true" &&
+          process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION !== "true" &&
+          process.env.NEXT_PUBLIC_CHAT_MODE !== "api" &&
+          process.env.NEXT_PUBLIC_FILE_UPLOAD_MODE !== "api" && (
+            <p className="signal-account-switch">
+              <Link
+                href="/?entry=demo"
+                onNavigate={(event) => {
+                  if (!document.startViewTransition ||
+                      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+                  event.preventDefault();
+                  const root = document.documentElement;
+                  if (root.hasAttribute("data-chat-entry")) return;
+                  root.setAttribute("data-chat-entry", "");
+                  const transition = document.startViewTransition(async () => {
+                    router.replace("/?entry=demo");
+                    await waitForChat();
+                  });
+                  void transition.finished.finally(() => root.removeAttribute("data-chat-entry"));
+                }}
+              >
+                ورود آزمایشی به چت
+              </Link>
+            </p>
+          )}
         <p className="signal-account-switch">
           {signup ? "قبلاً حساب ساختید؟" : "حساب کاربری ندارید؟"}{" "}
           <Link href={signup ? "/login" : "/register"}>{signup ? "ورود" : "ثبت‌نام"}</Link>
@@ -116,4 +151,23 @@ export default function AccountForm({ mode }: { mode: "login" | "register" }) {
       </section>
     </main>
   );
+}
+
+// Capture the destination after the saved conversation has been restored.
+function waitForChat() {
+  return new Promise<void>((resolve) => {
+    const observer = new MutationObserver(check);
+    const timeout = window.setTimeout(finish, 2500);
+    function finish() {
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      resolve();
+    }
+    function check() {
+      const composer = document.querySelector<HTMLElement>(".signal-demo-entry [data-signal-composer]");
+      if (composer?.getClientRects().length) finish();
+    }
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    check();
+  });
 }

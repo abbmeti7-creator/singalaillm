@@ -164,13 +164,13 @@ export function useChat() {
   // Restore the active chat and its local history in the same browser session.
   useEffect(() => {
     // Read browser-only storage after hydration; cancel if unmounted.
-    const frame = requestAnimationFrame(() => {
+    const restoreTimer = window.setTimeout(() => {
       setHistory(loadConversationHistory());
       const snapshot = loadActiveConversation();
       if (snapshot) restoreSnapshot(snapshot);
       setIsRestoring(false);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => window.clearTimeout(restoreTimer);
   }, [restoreSnapshot]);
 
   // Persist the active conversation after each message/status update.
