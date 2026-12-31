@@ -228,6 +228,14 @@ export default function ChatContainer() {
               <span>جزوه ها</span>
             </button>
 
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="signal-sidebar-action"
+            >
+              {theme === "dark" ? <Sun size={23} aria-hidden="true" /> : <Moon size={23} aria-hidden="true" />}
+              <span>{theme === "dark" ? "حالت روشن" : "حالت تاریک"}</span>
+            </button>
           </nav>
 
 
@@ -278,17 +286,6 @@ export default function ChatContainer() {
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="mt-auto flex items-center justify-start pt-5">
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              className="signal-theme-icon"
-              aria-label={theme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}
-            >
-              {theme === "dark" ? <Moon size={22} /> : <Sun size={22} />}
-            </button>
           </div>
 
         </aside>
