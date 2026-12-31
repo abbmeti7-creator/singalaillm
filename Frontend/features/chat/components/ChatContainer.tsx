@@ -21,6 +21,7 @@ import MessageList from "./MessageList";
 import PdfUploadCard from "./PdfUploadCard";
 import PdfViewerModal from "./PdfViewerModal";
 
+import { listConversationHistory, type ConversationSummary } from "../services/history.api";
 import { useChat } from "../hooks/useChat";
 import { usePdfUpload } from "../hooks/usePdfUpload";
 
@@ -50,6 +51,8 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
     conversationId,
     conversationHistory,
     openConversation,
+    openRemoteConversation,
+    remoteConversationId,
     isLoading,
     isRetrying,
     isRestoring,
@@ -88,6 +91,62 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number } | null>(null);
   const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
+  const remoteHistoryEnabled = process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true";
+  const [serverHistory, setServerHistory] = useState<ConversationSummary[]>([]);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyReload, setHistoryReload] = useState(0);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [openingHistory, setOpeningHistory] = useState(false);
+  const [openHistoryError, setOpenHistoryError] = useState(false);
+  const openRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => openRequest.current?.abort(), []);
+  useEffect(() => {
+    if (!remoteHistoryEnabled || !sidebarOpen) return;
+    const controller = new AbortController();
+    setHistoryBusy(true);
+    setHistoryError(false);
+    listConversationHistory({ offset: historyOffset, signal: controller.signal }).then(
+      (page) => {
+        if (controller.signal.aborted) return;
+        setServerHistory(page.conversations);
+        setNextOffset(page.nextOffset);
+        setHistoryBusy(false);
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setHistoryError(true);
+        setHistoryBusy(false);
+      },
+    );
+    return () => controller.abort();
+  }, [remoteHistoryEnabled, sidebarOpen, historyOffset, historyReload, remoteConversationId]);
+
+  async function selectRemoteHistory(id: string) {
+    if (openRequest.current) return;
+    const controller = new AbortController();
+    openRequest.current = controller;
+    setOpeningHistory(true);
+    setOpenHistoryError(false);
+    try {
+      await openRemoteConversation(id, controller.signal);
+      resetUploadSelection();
+      setPdfViewerTarget(null);
+      followRef.current = true;
+      if (!window.matchMedia("(min-width: 48rem)").matches) setSidebarOpen(false);
+    } catch {
+      if (!controller.signal.aborted) setOpenHistoryError(true);
+    } finally {
+      openRequest.current = null;
+      if (!controller.signal.aborted) setOpeningHistory(false);
+    }
+  }
+
+  const visibleHistory = remoteHistoryEnabled
+    ? serverHistory.map((item) => ({ id: item.conversationId, title: item.title ?? item.fileName }))
+    : conversationHistory;
+  const selectedHistoryId = remoteHistoryEnabled ? remoteConversationId : conversationId;
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
   useEffect(() => {
@@ -269,29 +328,49 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
             </h3>
 
             <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-y-auto">
-              {conversationHistory.map((item) => (
+              {remoteHistoryEnabled && historyBusy && <p role="status">در حال دریافت تاریخچه…</p>}
+              {remoteHistoryEnabled && !historyBusy && historyError && (
+                <button type="button" className="underline" onClick={() => setHistoryReload((value) => value + 1)}>
+                  دریافت تاریخچه ناموفق بود. تلاش دوباره
+                </button>
+              )}
+              {openHistoryError && <p role="alert">باز کردن گفت‌وگو ناموفق بود. دوباره انتخاب کنید.</p>}
+              {remoteHistoryEnabled && !historyBusy && !historyError && visibleHistory.length === 0 && <p>گفت‌وگویی ثبت نشده.</p>}
+              {(!remoteHistoryEnabled || (!historyBusy && !historyError)) && visibleHistory.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  disabled={isRestoring || isUploading || activeFile?.status === "processing" || activeFile?.status === "uploading"}
+                  disabled={isRestoring || isUploading || isLoading || openingHistory || activeFile?.status === "processing" || activeFile?.status === "uploading"}
                   onClick={() => {
+                    if (item.id === selectedHistoryId) return;
+                    if (remoteHistoryEnabled) {
+                      void selectRemoteHistory(item.id);
+                      return;
+                    }
                     if (!window.matchMedia("(min-width: 48rem)").matches) {
                       setSidebarOpen(false);
                     }
-                    if (item.id === conversationId) return;
                     resetUploadSelection();
                     followRef.current = true;
                     openConversation(item.id);
                   }}
                   className={`signal-history-item w-full shrink-0 truncate text-right hover:opacity-70${
-                    item.id === conversationId ? " font-semibold" : ""
+                    item.id === selectedHistoryId ? " font-semibold" : ""
                   }`}
                   title={item.title}
-                  aria-current={item.id === conversationId ? "page" : undefined}
+                  aria-current={item.id === selectedHistoryId ? "page" : undefined}
                 >
                   {item.title}
                 </button>
               ))}
+              {remoteHistoryEnabled && !historyBusy && !historyError && (
+                <nav aria-label="صفحه‌بندی گفت‌وگوها" className="flex justify-between gap-2 text-sm">
+                  <button type="button" className="disabled:opacity-40" disabled={!historyOffset}
+                    onClick={() => setHistoryOffset(Math.max(0, historyOffset - 20))}>قبلی</button>
+                  <button type="button" className="disabled:opacity-40" disabled={nextOffset === null}
+                    onClick={() => { if (nextOffset !== null) setHistoryOffset(nextOffset); }}>بعدی</button>
+                </nav>
+              )}
             </div>
           </div>
 

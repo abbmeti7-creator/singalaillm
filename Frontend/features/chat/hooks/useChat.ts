@@ -8,6 +8,8 @@ import {
   requestChatMessage,
   requestMockMessage,
 } from "../services/chat.api";
+import { getConversationHistoryDetail, listConversationHistoryMessages } from "../services/history.api";
+import { getPdfStatus } from "../services/files.api";
 import { wait } from "../../../lib/abortable-delay";
 import {
   loadActiveConversation,
@@ -165,9 +167,11 @@ export function useChat() {
   useEffect(() => {
     // Read browser-only storage after hydration; cancel if unmounted.
     const restoreTimer = window.setTimeout(() => {
-      setHistory(loadConversationHistory());
-      const snapshot = loadActiveConversation();
-      if (snapshot) restoreSnapshot(snapshot);
+      if (process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION !== "true") {
+        setHistory(loadConversationHistory());
+        const snapshot = loadActiveConversation();
+        if (snapshot) restoreSnapshot(snapshot);
+      }
       setIsRestoring(false);
     });
     return () => window.clearTimeout(restoreTimer);
@@ -175,7 +179,7 @@ export function useChat() {
 
   // Persist the active conversation after each message/status update.
   useEffect(() => {
-    if (isRestoring || !conversationId) return;
+    if (process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true" || isRestoring || !conversationId) return;
 
     const snapshot: ActiveConversationSnapshot = {
       version: 1,
@@ -381,7 +385,7 @@ export function useChat() {
   }
 
   function rememberCurrent() {
-    if (!conversationId) return;
+    if (process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true" || !conversationId) return;
     const snapshot: ActiveConversationSnapshot = {
       version: 1,
       conversationId,
@@ -397,6 +401,59 @@ export function useChat() {
     };
     saveActiveConversation(snapshot);
     setHistory((previous) => upsertConversation(previous, snapshot));
+  }
+
+  async function openRemoteConversation(id: string, signal: AbortSignal) {
+    const detail = await getConversationHistoryDetail(id, signal);
+    const file = await getPdfStatus(detail.fileId, signal);
+    const messages: Message[] = [];
+    let afterSeq: number | undefined;
+    do {
+      const page = await listConversationHistoryMessages(id, { afterSeq, signal });
+      for (const message of page.messages) {
+        if (message.status === "pending") continue;
+        messages.push({
+          id: message.id,
+          serverId: message.id,
+          content: message.content,
+          role: message.role,
+          status: message.status === "failed" ? "failed" : message.role === "user" ? "sent" : "completed",
+          sources: message.citations.map((citation) => ({
+            section: citation.fileName,
+            fileId: citation.fileId ?? undefined,
+            page: citation.page,
+            quote: citation.quote ?? undefined,
+          })),
+        });
+      }
+      afterSeq = page.nextCursor ?? undefined;
+    } while (afterSeq !== undefined);
+    signal.throwIfAborted();
+    rememberCurrent();
+    active.current?.abort();
+    active.current = null;
+    restoreSnapshot({
+      version: 1,
+      conversationId: id,
+      remoteConversationId: id,
+      activeFileNames: [detail.fileName],
+      activeFileId: detail.fileId,
+      activeFile: {
+        id: detail.fileId,
+        name: detail.fileName,
+        size: 0,
+        mimeType: "application/pdf",
+        mode: "api",
+        status: file.status,
+        errorMessage: file.errorMessage,
+        updatedAt: Date.now(),
+      },
+      messages,
+      pendingRequest: null,
+      errorMessage: null,
+      createdAt: Date.parse(detail.createdAt),
+      updatedAt: Date.now(),
+    });
   }
 
   function openConversation(id: string) {
@@ -471,6 +528,7 @@ export function useChat() {
     conversationTitle,
     conversationHistory,
     openConversation,
+    openRemoteConversation,
     isLoading,
     isRetrying: isLoading && (pendingRequest?.attempt ?? 0) > 0,
     isRestoring,

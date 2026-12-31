@@ -8,9 +8,10 @@ interface ConversationDetail {
   createdAt: string;
 }
 
-interface ConversationSummary {
+export interface ConversationSummary {
   conversationId: string;
-  title: string;
+  title: string | null;
+  fileName: string;
   updatedAt: string;
 }
 
@@ -70,7 +71,8 @@ function isMessage(value: unknown): value is HistoryMessage {
 function isSummary(value: unknown): value is ConversationSummary {
   return isRecord(value)
     && typeof value.conversationId === "string" && value.conversationId.length > 0
-    && typeof value.title === "string"
+    && (value.title === null || typeof value.title === "string")
+    && typeof value.fileName === "string"
     && isDate(value.updatedAt);
 }
 
@@ -94,23 +96,21 @@ async function requestHistory(path: string, query: URLSearchParams, signal?: Abo
   return isRecord(body) && "data" in body ? body.data : body;
 }
 
-/** The list envelope and string cursor are provisional pending S2-BE-08. */
 export async function listConversationHistory({
-  cursor,
+  offset = 0,
   signal,
-}: { cursor?: string; signal?: AbortSignal } = {}): Promise<{
+}: { offset?: number; signal?: AbortSignal } = {}): Promise<{
   conversations: ConversationSummary[];
-  nextCursor: string | null;
+  nextOffset: number | null;
 }> {
-  const query = new URLSearchParams();
-  if (cursor) query.set("cursor", cursor);
+  const query = new URLSearchParams({ offset: String(offset) });
   const data = await requestHistory("", query, signal);
 
-  if (!isRecord(data) || !Array.isArray(data.conversations) || !data.conversations.every(isSummary)
-    || (data.nextCursor !== null && (typeof data.nextCursor !== "string" || !data.nextCursor))) {
+  if (!isRecord(data) || !Array.isArray(data.items) || !data.items.every(isSummary)
+    || !isSequence(data.total) || !isSequence(data.offset) || !isSequence(data.limit) || data.limit === 0) {
     throw new Error("Invalid conversation history response");
   }
-  return { conversations: data.conversations, nextCursor: data.nextCursor };
+  return { conversations: data.items, nextOffset: data.offset + data.limit < data.total ? data.offset + data.limit : null };
 }
 
 export async function getConversationHistoryDetail(
