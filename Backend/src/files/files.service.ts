@@ -17,10 +17,12 @@ import {
   type StorageService,
 } from '../storage/storage.interface';
 import { FileStatusResponseDto } from './dto/file-status-response.dto';
+import { ListFilesQueryDto } from './dto/list-files-query.dto';
+import { ListFilesResponseDto } from './dto/list-files-response.dto';
 import { UploadFileResponseDto } from './dto/upload-file-response.dto';
 import { FileProcessingJobData } from './file-processing.processor';
-import { PdfValidator } from './pdf.validator';
 import { restorePdfFilename } from './pdf-filename';
+import { PdfValidator } from './pdf.validator';
 
 export const FILE_PROCESSING_QUEUE = 'file-processing';
 
@@ -43,6 +45,7 @@ export class FilesService {
   }
 
   async uploadFile(
+    ownerUserId: string,
     sessionId: string,
     file: Express.Multer.File | undefined,
   ): Promise<UploadFileResponseDto> {
@@ -60,6 +63,7 @@ export class FilesService {
     await this.storageService.save(storageKey, validFile.buffer);
 
     const entity = this.fileRepo.create({
+      ownerUserId,
       sessionId,
       originalName,
       mimeType: validFile.mimetype || 'application/pdf',
@@ -80,12 +84,34 @@ export class FilesService {
     };
   }
 
+  async listFiles(
+    ownerUserId: string,
+    query: ListFilesQueryDto,
+  ): Promise<ListFilesResponseDto> {
+    const limit = query.limit ?? 20;
+    const offset = query.offset ?? 0;
+
+    const [rows, total] = await this.fileRepo.findAndCount({
+      where: { ownerUserId },
+      order: { createdAt: 'DESC' },
+      take: limit,
+      skip: offset,
+    });
+
+    return {
+      items: rows.map((file) => this.toFileStatusDto(file)),
+      total,
+      limit,
+      offset,
+    };
+  }
+
   async getFileStatus(
-    sessionId: string,
+    ownerUserId: string,
     fileId: string,
   ): Promise<FileStatusResponseDto> {
     const file = await this.fileRepo.findOne({
-      where: { id: fileId, sessionId },
+      where: { id: fileId, ownerUserId },
     });
 
     if (!file) {
@@ -96,22 +122,15 @@ export class FilesService {
       );
     }
 
-    return {
-      fileId: file.id,
-      fileName: restorePdfFilename(file.originalName),
-      status: file.status,
-      errorMessage: file.errorMessage,
-      sizeBytes: file.sizeBytes,
-      createdAt: file.createdAt.toISOString(),
-    };
+    return this.toFileStatusDto(file);
   }
 
   async retryFile(
-    sessionId: string,
+    ownerUserId: string,
     fileId: string,
   ): Promise<UploadFileResponseDto> {
     const file = await this.fileRepo.findOne({
-      where: { id: fileId, sessionId },
+      where: { id: fileId, ownerUserId },
     });
 
     if (!file) {
@@ -149,6 +168,17 @@ export class FilesService {
       fileId: file.id,
       fileName: restorePdfFilename(file.originalName),
       status: file.status,
+    };
+  }
+
+  private toFileStatusDto(file: FileEntity): FileStatusResponseDto {
+    return {
+      fileId: file.id,
+      fileName: restorePdfFilename(file.originalName),
+      status: file.status,
+      errorMessage: file.errorMessage,
+      sizeBytes: file.sizeBytes,
+      createdAt: file.createdAt.toISOString(),
     };
   }
 
