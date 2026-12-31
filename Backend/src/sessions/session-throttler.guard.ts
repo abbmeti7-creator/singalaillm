@@ -6,7 +6,8 @@ import type { Request } from 'express';
 export class SessionThrottlerGuard extends ThrottlerGuard {
   protected getTracker(req: Record<string, unknown>): Promise<string> {
     const request = req as unknown as Request;
-    const tracker = request.sessionId ?? request.ip ?? 'unknown';
+    const tracker =
+      request.userId ?? request.sessionId ?? request.ip ?? 'unknown';
     return Promise.resolve(tracker);
   }
 }

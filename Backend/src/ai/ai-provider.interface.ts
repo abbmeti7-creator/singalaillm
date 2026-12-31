@@ -1,10 +1,31 @@
 export const AI_PROVIDER = Symbol('AI_PROVIDER');
 
+export type AiProviderType = 'openai' | 'openai_compat' | 'mock';
+
+export function isVectorStoreCompatibleWithProvider(
+  provider: AiProviderType,
+  vectorStoreId: string | null | undefined,
+): boolean {
+  if (!vectorStoreId) {
+    return false;
+  }
+  if (provider === 'mock') {
+    return vectorStoreId.startsWith('mock_vs_');
+  }
+  if (provider === 'openai_compat') {
+    return vectorStoreId.startsWith('compat_vs_');
+  }
+  return (
+    !vectorStoreId.startsWith('mock_vs_') &&
+    !vectorStoreId.startsWith('compat_vs_')
+  );
+}
+
 export interface Citation {
   fileId: string | null;
   fileName: string;
   quote: string | null;
-  page: null;
+  page: number | null;
 }
 
 export interface PrepareSourceInput {

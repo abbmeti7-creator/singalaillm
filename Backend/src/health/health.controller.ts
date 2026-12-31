@@ -9,6 +9,7 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
+import { Public } from '../auth/decorators/public.decorator';
 
 export class HealthResponseDto {
   @ApiProperty({ example: 'ok' })
@@ -22,6 +23,7 @@ export class HealthResponseDto {
 }
 
 @ApiTags('Health')
+@Public()
 @SkipThrottle()
 @Controller('health')
 export class HealthController {

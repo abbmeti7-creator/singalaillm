@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Logger,
   PayloadTooLargeException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerException } from '@nestjs/throttler';
@@ -50,6 +51,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = HttpStatus.PAYLOAD_TOO_LARGE;
       code = ErrorCode.FILE_TOO_LARGE;
       message = `حجم فایل بیش از سقف مجاز (${maxFileSizeMb} مگابایت) است.`;
+    } else if (exception instanceof UnauthorizedException) {
+      status = HttpStatus.UNAUTHORIZED;
+      code = ErrorCode.UNAUTHORIZED;
+      message = 'برای انجام این عملیات باید وارد حساب کاربری خود شوید.';
     } else if (exception instanceof BadRequestException) {
       status = HttpStatus.BAD_REQUEST;
       code = ErrorCode.VALIDATION_ERROR;
@@ -57,14 +62,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       code =
-        status === Number(HttpStatus.BAD_REQUEST)
-          ? ErrorCode.VALIDATION_ERROR
-          : status === Number(HttpStatus.TOO_MANY_REQUESTS)
-            ? ErrorCode.RATE_LIMITED
-            : status === Number(HttpStatus.PAYLOAD_TOO_LARGE)
-              ? ErrorCode.FILE_TOO_LARGE
-              : ErrorCode.INTERNAL_ERROR;
-      if (code === ErrorCode.FILE_TOO_LARGE) {
+        status === Number(HttpStatus.UNAUTHORIZED)
+          ? ErrorCode.UNAUTHORIZED
+          : status === Number(HttpStatus.BAD_REQUEST)
+            ? ErrorCode.VALIDATION_ERROR
+            : status === Number(HttpStatus.TOO_MANY_REQUESTS)
+              ? ErrorCode.RATE_LIMITED
+              : status === Number(HttpStatus.PAYLOAD_TOO_LARGE)
+                ? ErrorCode.FILE_TOO_LARGE
+                : ErrorCode.INTERNAL_ERROR;
+      if (code === ErrorCode.UNAUTHORIZED) {
+        message = 'برای انجام این عملیات باید وارد حساب کاربری خود شوید.';
+      } else if (code === ErrorCode.FILE_TOO_LARGE) {
         message = `حجم فایل بیش از سقف مجاز (${maxFileSizeMb} مگابایت) است.`;
       } else if (code === ErrorCode.VALIDATION_ERROR) {
         message = 'ورودی ارسال‌شده معتبر نیست.';

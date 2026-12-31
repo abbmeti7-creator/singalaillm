@@ -23,21 +23,30 @@ export const envValidationSchema = Joi.object({
   MAX_FILE_SIZE_MB: Joi.number().integer().min(1).max(500).default(50),
   STORAGE_LOCAL_DIR: Joi.string().min(1).default('./storage'),
 
-  AI_PROVIDER: Joi.string().valid('openai', 'mock').default('mock'),
+  AI_PROVIDER: Joi.string()
+    .valid('openai', 'openai_compat', 'mock')
+    .default('mock'),
+  OPENAI_BASE_URL: Joi.string().uri().allow('').optional(),
   OPENAI_API_KEY: Joi.string().when('AI_PROVIDER', {
-    is: 'openai',
+    is: Joi.valid('openai', 'openai_compat'),
     then: Joi.string().min(1).required(),
     otherwise: Joi.string().allow('').optional(),
   }),
   OPENAI_MODEL: Joi.string().when('AI_PROVIDER', {
-    is: 'openai',
+    is: Joi.valid('openai', 'openai_compat'),
     then: Joi.string().min(1).required(),
     otherwise: Joi.string().allow('').optional(),
   }),
+  OPENAI_EMBEDDING_MODEL: Joi.string()
+    .allow('')
+    .default('text-embedding-3-small'),
   OPENAI_TIMEOUT_MS: Joi.number().integer().min(1000).default(120000),
   OPENAI_MAX_RETRIES: Joi.number().integer().min(0).max(10).default(2),
   AI_ENABLE_CODE_INTERPRETER: Joi.boolean().default(true),
   AI_HISTORY_LIMIT: Joi.number().integer().min(1).max(100).default(20),
+  AI_VISION_CONCURRENCY: Joi.number().integer().min(1).max(10).default(4),
+  AI_VISION_DETAIL: Joi.string().valid('low', 'auto', 'high').default('auto'),
+  AI_MAX_CONTEXT_IMAGES: Joi.number().integer().min(0).max(5).default(3),
   OPENAI_VECTOR_STORE_TTL_DAYS: Joi.number()
     .integer()
     .min(1)

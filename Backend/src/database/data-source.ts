@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
 import { SessionEntity } from './entities/session.entity';
+import { UserEntity } from './entities/user.entity';
 import { FileEntity } from './entities/file.entity';
 import { ConversationEntity } from './entities/conversation.entity';
 import { MessageEntity } from './entities/message.entity';
+import { MessageFeedbackEntity } from './entities/message-feedback.entity';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -14,6 +16,13 @@ export const AppDataSource = new DataSource({
   database: process.env.DB_NAME ?? 'signals',
   synchronize: false,
   logging: process.env.NODE_ENV === 'development',
-  entities: [SessionEntity, FileEntity, ConversationEntity, MessageEntity],
+  entities: [
+    UserEntity,
+    SessionEntity,
+    FileEntity,
+    ConversationEntity,
+    MessageEntity,
+    MessageFeedbackEntity,
+  ],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
 });

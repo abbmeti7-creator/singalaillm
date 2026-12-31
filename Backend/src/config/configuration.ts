@@ -25,13 +25,18 @@ export interface AppConfig {
     storageLocalDir: string;
   };
   ai: {
-    provider: 'openai' | 'mock';
+    provider: 'openai' | 'openai_compat' | 'mock';
+    openaiBaseUrl: string;
     openaiApiKey: string;
     openaiModel: string;
+    openaiEmbeddingModel: string;
     openaiTimeoutMs: number;
     openaiMaxRetries: number;
     enableCodeInterpreter: boolean;
     historyLimit: number;
+    visionConcurrency: number;
+    visionDetail: 'low' | 'auto' | 'high';
+    maxContextImages: number;
     vectorStoreTtlDays: number;
   };
   throttle: {
@@ -73,9 +78,14 @@ export const configuration = (): AppConfig => ({
     storageLocalDir: process.env.STORAGE_LOCAL_DIR ?? './storage',
   },
   ai: {
-    provider: (process.env.AI_PROVIDER as 'openai' | 'mock') ?? 'mock',
+    provider:
+      (process.env.AI_PROVIDER as 'openai' | 'openai_compat' | 'mock') ??
+      'mock',
+    openaiBaseUrl: process.env.OPENAI_BASE_URL ?? '',
     openaiApiKey: process.env.OPENAI_API_KEY ?? '',
     openaiModel: process.env.OPENAI_MODEL ?? '',
+    openaiEmbeddingModel:
+      process.env.OPENAI_EMBEDDING_MODEL ?? 'text-embedding-3-small',
     openaiTimeoutMs: Number(process.env.OPENAI_TIMEOUT_MS ?? 120000),
     openaiMaxRetries: Number(process.env.OPENAI_MAX_RETRIES ?? 2),
     enableCodeInterpreter: parseBool(
@@ -83,6 +93,10 @@ export const configuration = (): AppConfig => ({
       true,
     ),
     historyLimit: Number(process.env.AI_HISTORY_LIMIT ?? 20),
+    visionConcurrency: Number(process.env.AI_VISION_CONCURRENCY ?? 4),
+    visionDetail:
+      (process.env.AI_VISION_DETAIL as 'low' | 'auto' | 'high') ?? 'auto',
+    maxContextImages: Number(process.env.AI_MAX_CONTEXT_IMAGES ?? 3),
     vectorStoreTtlDays: Number(process.env.OPENAI_VECTOR_STORE_TTL_DAYS ?? 30),
   },
   throttle: {
