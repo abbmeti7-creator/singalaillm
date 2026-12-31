@@ -32,6 +32,7 @@ import {
   SendMessageResponseDto,
 } from './dto/send-message-response.dto';
 import { SendMessageDto } from './dto/send-message.dto';
+import { SignalPlotValidator } from './signal-plot.validator';
 
 type IdempotentResolution =
   | { kind: 'not_found' }
@@ -58,6 +59,7 @@ export class ConversationsService {
     @Inject(AI_PROVIDER)
     private readonly aiProvider: AiProvider,
     private readonly configService: ConfigService,
+    private readonly signalPlotValidator: SignalPlotValidator,
   ) {
     this.historyLimit = this.configService.get<number>('ai.historyLimit') ?? 20;
     this.aiProviderType =
@@ -262,8 +264,12 @@ export class ConversationsService {
         userMessage: userMessage.content,
       });
 
+      const sanitizedReply = this.signalPlotValidator.sanitizeMarkdownPlots(
+        reply.content,
+      );
+
       assistantMessage.status = MessageStatus.COMPLETED;
-      assistantMessage.content = reply.content;
+      assistantMessage.content = sanitizedReply.content;
       assistantMessage.citationsJson = reply.citations;
       assistantMessage.model = reply.model;
       assistantMessage.promptVersion = PROMPT_VERSION;

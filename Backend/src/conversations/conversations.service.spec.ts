@@ -11,6 +11,10 @@ import {
   MessageStatus,
 } from '../database/entities/message.entity';
 import { ConversationsService } from './conversations.service';
+import {
+  INVALID_SIGNAL_PLOT_NOTICE,
+  SignalPlotValidator,
+} from './signal-plot.validator';
 
 function makeReadyConversation(): ConversationEntity {
   const file = Object.assign(new FileEntity(), {
@@ -117,6 +121,7 @@ describe('ConversationsService', () => {
       dataSource as unknown as DataSource,
       aiProvider,
       configService,
+      new SignalPlotValidator(),
     );
   });
 
@@ -330,5 +335,77 @@ describe('ConversationsService', () => {
     expect(res.total).toBe(1);
     expect(res.items[0].title).toBe('تبدیل فوریه پیوسته');
     expect(res.items[0].conversationId).toBe('conv-1');
+  });
+
+  it('sanitizes signal-plot blocks in assistant reply (keeps valid, neutralizes invalid)', async () => {
+    conversationRepo.findOne.mockResolvedValue(makeReadyConversation());
+    const userMsg = makeMessage({
+      id: 'user-plot',
+      seq: 3,
+      content: 'اگر فرکانس دو برابر شود نمودار را رسم کن',
+    });
+    const pendingAssistant = makeMessage({
+      id: 'asst-plot',
+      seq: 4,
+      parentMessageId: 'user-plot',
+      role: MessageRole.ASSISTANT,
+      status: MessageStatus.PENDING,
+      content: '',
+    });
+
+    dataSource.transaction.mockResolvedValueOnce({
+      userMessage: userMsg,
+      assistantMessage: pendingAssistant,
+    });
+
+    messageRepo.find.mockResolvedValueOnce([
+      makeMessage({
+        id: 'prev-asst',
+        seq: 2,
+        role: MessageRole.ASSISTANT,
+        content: 'پاسخ اولیه با فرکانس f0',
+      }),
+      makeMessage({
+        id: 'prev-user',
+        seq: 1,
+        role: MessageRole.USER,
+        content: 'سیگنال سینوسی را رسم کن',
+      }),
+    ]);
+
+    aiProvider.generateReply.mockResolvedValueOnce({
+      content: [
+        'نمودار صحیح:',
+        '```signal-plot',
+        '{"kind":"discrete","title":"x[n]","samples":[{"x":0,"y":1},{"x":1,"y":0.5}],"extra":"ignored"}',
+        '```',
+        'نمودار خراب:',
+        '```signal-plot',
+        '{"kind":"discrete","title":"bad","samples":[{"x":0.5,"y":1},{"x":1,"y":2}]}',
+        '```',
+      ].join('\n'),
+      citations: [],
+      model: 'mock',
+      providerResponseId: 'resp-plot',
+    });
+
+    const res = await service.sendMessage('owner-1', 'conv-1', {
+      content: 'اگر فرکانس دو برابر شود نمودار را رسم کن',
+    });
+
+    expect(aiProvider.generateReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        history: [
+          { role: MessageRole.USER, content: 'سیگنال سینوسی را رسم کن' },
+          { role: MessageRole.ASSISTANT, content: 'پاسخ اولیه با فرکانس f0' },
+        ],
+      }),
+    );
+    expect(res.assistantMessage.content).toContain(
+      '{"kind":"discrete","title":"x[n]","samples":[{"x":0,"y":1},{"x":1,"y":0.5}]}',
+    );
+    expect(res.assistantMessage.content).not.toContain('"extra"');
+    expect(res.assistantMessage.content).toContain(INVALID_SIGNAL_PLOT_NOTICE);
+    expect(res.assistantMessage.content).not.toContain('"title":"bad"');
   });
 });

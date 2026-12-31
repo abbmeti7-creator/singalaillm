@@ -3,6 +3,7 @@ import {
   BadRequestException,
   HttpStatus,
   PayloadTooLargeException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerException } from '@nestjs/throttler';
@@ -102,6 +103,21 @@ describe('HttpExceptionFilter', () => {
         error: expect.objectContaining({
           code: ErrorCode.VALIDATION_ERROR,
           requestId: 'req-4',
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('maps UnauthorizedException to UNAUTHORIZED', () => {
+    const { host, status, json } = createMockHost('req-5');
+    filter.catch(new UnauthorizedException(), host);
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.UNAUTHORIZED);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          code: ErrorCode.UNAUTHORIZED,
+          requestId: 'req-5',
         }) as unknown,
       }),
     );
