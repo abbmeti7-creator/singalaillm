@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SessionEntity } from './entities/session.entity';
+import { UserEntity } from './entities/user.entity';
 import { FileEntity } from './entities/file.entity';
 import { ConversationEntity } from './entities/conversation.entity';
 import { MessageEntity } from './entities/message.entity';
@@ -19,6 +20,7 @@ import { MessageEntity } from './entities/message.entity';
         database: configService.getOrThrow<string>('db.name'),
         synchronize: false,
         entities: [
+          UserEntity,
           SessionEntity,
           FileEntity,
           ConversationEntity,

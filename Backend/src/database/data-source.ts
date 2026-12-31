@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
 import { SessionEntity } from './entities/session.entity';
+import { UserEntity } from './entities/user.entity';
 import { FileEntity } from './entities/file.entity';
 import { ConversationEntity } from './entities/conversation.entity';
 import { MessageEntity } from './entities/message.entity';
@@ -14,6 +15,12 @@ export const AppDataSource = new DataSource({
   database: process.env.DB_NAME ?? 'signals',
   synchronize: false,
   logging: process.env.NODE_ENV === 'development',
-  entities: [SessionEntity, FileEntity, ConversationEntity, MessageEntity],
+  entities: [
+    UserEntity,
+    SessionEntity,
+    FileEntity,
+    ConversationEntity,
+    MessageEntity,
+  ],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
 });
