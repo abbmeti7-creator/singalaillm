@@ -15,15 +15,6 @@
   height: var(--button);
 }
 
-.signal-pdf-greeting {
-  transition: transform 200ms ease;
-}
-
-.signal-pdf-greeting:has(+ div textarea:not(:placeholder-shown)),
-.signal-pdf-greeting:has(+ div .signal-pdf-badge) {
-  transform: translateY(clamp(-205px, calc(125px - 40vh), -100px));
-}
-
 .signal-pdf-badge, .signal-pdf-bubble, .signal-pdf-orbit {
   position: absolute;
   left: 0;

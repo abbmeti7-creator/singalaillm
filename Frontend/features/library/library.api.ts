@@ -42,13 +42,15 @@ function isLibraryFile(value: unknown): value is LibraryFile {
 
 export async function listLibraryFiles({
   offset = 0,
+  limit,
   signal,
-}: { offset?: number; signal?: AbortSignal } = {}): Promise<LibraryPage> {
+}: { offset?: number; limit?: number; signal?: AbortSignal } = {}): Promise<LibraryPage> {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) throw new Error("Library API base URL is missing");
 
   const url = new URL(`${baseUrl}/api/v1/files`, window.location.origin);
   url.searchParams.set("offset", String(offset));
+  if (limit !== undefined) url.searchParams.set("limit", String(limit));
 
   const timeout = AbortSignal.timeout(10_000);
   const response = await fetch(url, {

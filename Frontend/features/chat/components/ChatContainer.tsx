@@ -13,7 +13,9 @@ import {
   Sun,
 } from "lucide-react";
 
+import { getApiBaseUrl } from "../../../lib/api-base-url";
 import { useRouter } from "next/navigation";
+import RecentLibrary from "../../library/RecentLibrary";
 import SignalMark from "../../SignalMark";
 import ChatInput from "./ChatInput";
 import ChatError from "./ChatError";
@@ -45,7 +47,6 @@ function subscribeTheme(notify: () => void) {
 export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode } = {}) {
   const {
     messages,
-    activeFileNames,
     activeFile,
     updateActiveFile,
     conversationId,
@@ -75,7 +76,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   const {
     selectFile,
     selectPreviewFile,
-    previewUrl,
+    previewFile,
     retryUpload,
     canRetry: canRetryUpload,
     isUploading,
@@ -89,7 +90,11 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   });
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number } | null>(null);
+  const apiBaseUrl = getApiBaseUrl();
+  const pdfSource = activeFile?.mode === "api" && activeFile.status === "ready" && activeFile.id && apiBaseUrl
+    ? `${apiBaseUrl}/api/v1/files/${encodeURIComponent(activeFile.id)}/content`
+    : previewFile;
+  const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number; libraryFile?: { id: string; name: string } } | null>(null);
   const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
   const remoteHistoryEnabled = process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true";
   const [serverHistory, setServerHistory] = useState<ConversationSummary[]>([]);
@@ -167,6 +172,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
     }
   }
   const chatRef = useRef<HTMLElement | null>(null);
+  const [recentLibraryOpen, setRecentLibraryOpen] = useState(false);
   const router = useRouter();
   function openLibrary() {
     if (process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true") router.push("/library");
@@ -193,7 +199,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
 
       container?.scrollTo({
         top: container.scrollHeight,
-        behavior: "smooth",
+        behavior: "auto",
       });
     });
 
@@ -286,13 +292,18 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
 
             <button
               type="button"
-              onClick={openLibrary}
-              disabled={isUploading || isRestoring}
+              onClick={remoteHistoryEnabled ? () => setRecentLibraryOpen((open) => !open) : openLibrary}
+              aria-expanded={remoteHistoryEnabled ? recentLibraryOpen : undefined}
+              aria-controls={remoteHistoryEnabled && recentLibraryOpen ? "signal-recent-library" : undefined}
+              disabled={!remoteHistoryEnabled && (isUploading || isRestoring)}
               className="signal-sidebar-action"
             >
               <SquarePlus size={23} />
               <span>جزوه ها</span>
             </button>
+            {remoteHistoryEnabled && recentLibraryOpen && (
+              <RecentLibrary onPreview={(id, name) => setPdfViewerTarget({ page: 1, libraryFile: { id, name } })} />
+            )}
 
             <button
               type="button"
@@ -305,29 +316,12 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
           </nav>
 
 
-          {activeFileNames.length > 0 && (
-            <div className="mt-4 flex flex-col gap-2">
-              {activeFileNames.map((file, index) => (
-                <button
-                  type="button"
-                  key={`${file}-${index}`}
-                  className="truncate text-right text-xs hover:underline"
-                  title={file}
-                  onClick={() => setPdfViewerTarget({ page: 1 })}
-                >
-                  {file}
-                </button>
-              ))}
-            </div>
-          )}
-
-
           <div className="mt-8 flex min-h-0 flex-1 flex-col">
             <h3 className="signal-history-heading shrink-0">
               گفت و گو ها
             </h3>
 
-            <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-y-auto">
+            <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
               {remoteHistoryEnabled && historyBusy && <p role="status">در حال دریافت تاریخچه…</p>}
               {remoteHistoryEnabled && !historyBusy && historyError && (
                 <button type="button" className="underline" onClick={() => setHistoryReload((value) => value + 1)}>
@@ -363,15 +357,15 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
                   {item.title}
                 </button>
               ))}
-              {remoteHistoryEnabled && !historyBusy && !historyError && (
-                <nav aria-label="صفحه‌بندی گفت‌وگوها" className="flex justify-between gap-2 text-sm">
+            </div>
+            {remoteHistoryEnabled && !historyBusy && !historyError && (historyOffset > 0 || nextOffset !== null) && (
+                <nav aria-label="صفحه‌بندی گفت‌وگوها" className="flex shrink-0 justify-between gap-2 pt-3 text-sm">
                   <button type="button" className="disabled:opacity-40" disabled={!historyOffset}
                     onClick={() => setHistoryOffset(Math.max(0, historyOffset - 20))}>قبلی</button>
                   <button type="button" className="disabled:opacity-40" disabled={nextOffset === null}
                     onClick={() => { if (nextOffset !== null) setHistoryOffset(nextOffset); }}>بعدی</button>
                 </nav>
-              )}
-            </div>
+            )}
           </div>
 
           {accountMenu && <div className="signal-sidebar-account">{accountMenu}</div>}
@@ -644,10 +638,12 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
 
       {pdfViewerTarget && (
         <PdfViewerModal
-          key={pdfViewerTarget.page}
-          fileName={activeFile?.name ?? "PDF"}
+          key={`${pdfViewerTarget.libraryFile?.id ?? "active"}:${pdfViewerTarget.page}`}
+          fileName={pdfViewerTarget.libraryFile?.name ?? activeFile?.name ?? "PDF"}
           initialPage={pdfViewerTarget.page}
-          pdfUrl={previewUrl}
+          pdfSource={pdfViewerTarget.libraryFile && apiBaseUrl
+            ? `${apiBaseUrl}/api/v1/files/${encodeURIComponent(pdfViewerTarget.libraryFile.id)}/content`
+            : pdfSource}
           onClose={closePdfViewer}
           onChooseFile={() => previewInputRef.current?.click()}
         />

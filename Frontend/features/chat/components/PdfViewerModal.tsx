@@ -25,7 +25,7 @@ import {
 interface PdfViewerModalProps {
   fileName: string;
   initialPage: number;
-  pdfUrl: string | null;
+  pdfSource: string | File | null;
   onClose: () => void;
   onChooseFile: () => void;
 }
@@ -33,18 +33,18 @@ interface PdfViewerModalProps {
 export default function PdfViewerModal({
   fileName,
   initialPage,
-  pdfUrl,
+  pdfSource,
   onClose,
   onChooseFile,
 }: PdfViewerModalProps) {
   const [page, setPage] = useState(initialPage);
   const [pageInfo, setPageInfo] = useState<{
-    url: string;
+    source: string | File;
     count: number;
   } | null>(null);
 
   const numPages =
-    pageInfo && pageInfo.url === pdfUrl
+    pageInfo && pageInfo.source === pdfSource
       ? pageInfo.count
       : null;
 
@@ -87,7 +87,7 @@ export default function PdfViewerModal({
             </div>
           </div>
 
-          {pdfUrl && (
+          {pdfSource && (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -150,14 +150,13 @@ export default function PdfViewerModal({
           </button>
         </header>
 
-        {pdfUrl ? (
+        {pdfSource ? (
           <PdfPagePreview
-            key={pdfUrl}
-            pdfUrl={pdfUrl}
+            pdfSource={pdfSource}
             page={page}
             numPages={numPages}
             onPageCount={(count) =>
-              setPageInfo({ url: pdfUrl, count })
+              setPageInfo({ source: pdfSource, count })
             }
           />
         ) : (

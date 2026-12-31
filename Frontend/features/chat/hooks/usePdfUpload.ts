@@ -32,24 +32,13 @@ export function usePdfUpload({
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const isUploading = activeFile?.status === "uploading" || activeFile?.status === "processing";
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const previewUrlRef = useRef<string | null>(null);
+  const [previewFile, replacePreviewFile] = useState<File | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const selectionVersion = useRef(0);
 
   const updateFile = useCallback((file: ActivePdfFile) => {
     onUpdateActiveFile(file);
   }, [onUpdateActiveFile]);
-
-  const replacePreviewFile = useCallback((file: File | null) => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-
-    const nextUrl = file ? URL.createObjectURL(file) : null;
-    previewUrlRef.current = nextUrl;
-    setPreviewUrl(nextUrl);
-  }, []);
 
   const pollUntilReady = useCallback(async (
     fileId: string,
@@ -268,10 +257,6 @@ export function usePdfUpload({
     selectionVersion.current++;
     controllerRef.current?.abort();
     controllerRef.current = null;
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
   }, []);
 
   function resetUploadSelection() {
@@ -286,7 +271,7 @@ export function usePdfUpload({
   return {
     selectFile,
     selectPreviewFile,
-    previewUrl,
+    previewFile,
     retryUpload,
     canRetry: activeFile?.status === "failed" && activeFile.mode === getFileUploadMode()
       && ((activeFile.mode === "api" && !!activeFile.id)
