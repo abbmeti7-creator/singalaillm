@@ -127,3 +127,43 @@
 @keyframes entry-side {
   from { opacity: 0; transform: translateX(68px); }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-chat-exit] .signal-welcome-mark { view-transition-name: sign-out-logo; }
+  [data-chat-exit] .signal-account-shell { view-transition-name: sign-out-form; }
+  [data-chat-exit] .signal-account-shell .signal-welcome-mark { view-transition-name: sign-out-logo; }
+
+  :root[data-chat-exit]::view-transition-old(root) {
+    animation: sign-out-chat 580ms ease-in-out both;
+  }
+  :root[data-chat-exit]::view-transition-new(root) {
+    animation: sign-out-reveal 780ms 320ms ease-in-out both;
+  }
+  ::view-transition-group(sign-out-logo) {
+    z-index: 5;
+    animation-duration: 1020ms;
+    animation-delay: 40ms;
+    animation-fill-mode: both;
+    animation-timing-function: cubic-bezier(.333333, 0, .666667, 1);
+  }
+  ::view-transition-old(sign-out-logo) { animation: none; opacity: 0; }
+  ::view-transition-new(sign-out-logo) {
+    animation: sign-out-arc 1020ms 40ms cubic-bezier(.33, 0, .67, 1) both;
+  }
+  ::view-transition-new(sign-out-form) {
+    animation: sign-out-form 510ms 690ms ease-out both;
+  }
+}
+@keyframes sign-out-chat {
+  to { opacity: 0; transform: translateX(28px); }
+}
+@keyframes sign-out-reveal {
+  from { opacity: 0; }
+}
+@keyframes sign-out-arc {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(94px) scale(1.06); }
+}
+@keyframes sign-out-form {
+  from { opacity: 0; transform: translateX(-40px); }
+}

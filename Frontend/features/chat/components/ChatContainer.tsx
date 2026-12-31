@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useState, useEffect, useRef, useSyncExternalStore } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import {
   AudioWaveform,
@@ -40,7 +40,7 @@ function subscribeTheme(notify: () => void) {
   return () => observer.disconnect();
 }
 
-export default function ChatContainer() {
+export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode } = {}) {
   const {
     messages,
     activeFileNames,
@@ -288,9 +288,12 @@ export default function ChatContainer() {
             </div>
           </div>
 
+          {accountMenu && <div className="signal-sidebar-account">{accountMenu}</div>}
         </aside>
       )}
 
+
+      {!sidebarOpen && accountMenu}
 
       <div className="signal-main relative flex min-w-0 flex-1 flex-col">
 
