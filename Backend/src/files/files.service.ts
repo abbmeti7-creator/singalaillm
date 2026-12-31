@@ -26,6 +26,12 @@ import { PdfValidator } from './pdf.validator';
 
 export const FILE_PROCESSING_QUEUE = 'file-processing';
 
+export interface FileContentResult {
+  buffer: Buffer;
+  fileName: string;
+  mimeType: string;
+}
+
 @Injectable()
 export class FilesService {
   private readonly aiProviderType: AiProviderType;
@@ -123,6 +129,47 @@ export class FilesService {
     }
 
     return this.toFileStatusDto(file);
+  }
+
+  async getFileContent(
+    ownerUserId: string,
+    fileId: string,
+  ): Promise<FileContentResult> {
+    const file = await this.fileRepo.findOne({
+      where: { id: fileId, ownerUserId },
+    });
+
+    if (!file) {
+      throw new AppError(
+        ErrorCode.FILE_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'فایل درخواستی یافت نشد.',
+      );
+    }
+
+    let buffer: Buffer;
+    try {
+      buffer = await this.storageService.read(file.storageKey);
+    } catch (error) {
+      const errCode =
+        error && typeof error === 'object'
+          ? (error as { code?: unknown }).code
+          : undefined;
+      if (errCode === 'ENOENT') {
+        throw new AppError(
+          ErrorCode.FILE_NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'محتوای فایل درخواستی یافت نشد.',
+        );
+      }
+      throw error;
+    }
+
+    return {
+      buffer,
+      fileName: restorePdfFilename(file.originalName),
+      mimeType: 'application/pdf',
+    };
   }
 
   async retryFile(
