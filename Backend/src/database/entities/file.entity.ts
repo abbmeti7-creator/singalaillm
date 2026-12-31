@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { SessionEntity } from './session.entity';
+import { UserEntity } from './user.entity';
 
 export enum FileStatus {
   PROCESSING = 'processing',
@@ -20,6 +21,14 @@ export enum FileStatus {
 export class FileEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @Index('idx_files_owner_user_id')
+  @Column({ name: 'owner_user_id', type: 'uuid', nullable: true })
+  ownerUserId!: string | null;
+
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE', nullable: true })
+  @JoinColumn({ name: 'owner_user_id' })
+  ownerUser?: UserEntity | null;
 
   @Index('idx_files_session_id')
   @Column({ name: 'session_id', type: 'uuid' })

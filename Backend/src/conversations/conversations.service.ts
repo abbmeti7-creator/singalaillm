@@ -9,7 +9,6 @@ import {
   isVectorStoreCompatibleWithProvider,
 } from '../ai/ai-provider.interface';
 import { PROMPT_VERSION } from '../ai/prompts/tutor.prompt';
-import { restorePdfFilename } from '../files/pdf-filename';
 import { AppError } from '../common/errors/app.error';
 import { ErrorCode } from '../common/errors/error-codes.enum';
 import { ConversationEntity } from '../database/entities/conversation.entity';
@@ -19,10 +18,13 @@ import {
   MessageRole,
   MessageStatus,
 } from '../database/entities/message.entity';
+import { restorePdfFilename } from '../files/pdf-filename';
 import {
   ConversationDetailResponseDto,
   CreateConversationResponseDto,
 } from './dto/conversation-response.dto';
+import { ListConversationsQueryDto } from './dto/list-conversations-query.dto';
+import { ListConversationsResponseDto } from './dto/list-conversations-response.dto';
 import { ListMessagesQueryDto } from './dto/list-messages-query.dto';
 import { ListMessagesResponseDto } from './dto/list-messages-response.dto';
 import {
@@ -30,6 +32,7 @@ import {
   SendMessageResponseDto,
 } from './dto/send-message-response.dto';
 import { SendMessageDto } from './dto/send-message.dto';
+import { SignalPlotValidator } from './signal-plot.validator';
 
 type IdempotentResolution =
   | { kind: 'not_found' }
@@ -56,6 +59,7 @@ export class ConversationsService {
     @Inject(AI_PROVIDER)
     private readonly aiProvider: AiProvider,
     private readonly configService: ConfigService,
+    private readonly signalPlotValidator: SignalPlotValidator,
   ) {
     this.historyLimit = this.configService.get<number>('ai.historyLimit') ?? 20;
     this.aiProviderType =
@@ -63,11 +67,12 @@ export class ConversationsService {
   }
 
   async createConversation(
+    ownerUserId: string,
     sessionId: string,
     fileId: string,
   ): Promise<CreateConversationResponseDto> {
     const file = await this.fileRepo.findOne({
-      where: { id: fileId, sessionId },
+      where: { id: fileId, ownerUserId },
     });
 
     if (!file) {
@@ -100,23 +105,55 @@ export class ConversationsService {
     }
 
     const conversation = this.conversationRepo.create({
+      ownerUserId,
       sessionId,
       fileId: file.id,
+      title: null,
     });
     const saved = await this.conversationRepo.save(conversation);
 
     return {
       conversationId: saved.id,
       fileId: saved.fileId,
+      title: saved.title,
+    };
+  }
+
+  async listConversations(
+    ownerUserId: string,
+    query: ListConversationsQueryDto,
+  ): Promise<ListConversationsResponseDto> {
+    const limit = query.limit ?? 20;
+    const offset = query.offset ?? 0;
+
+    const where = query.fileId
+      ? { ownerUserId, fileId: query.fileId }
+      : { ownerUserId };
+
+    const [rows, total] = await this.conversationRepo.findAndCount({
+      where,
+      relations: { file: true },
+      order: { updatedAt: 'DESC' },
+      take: limit,
+      skip: offset,
+    });
+
+    return {
+      items: rows
+        .filter((conv) => Boolean(conv.file))
+        .map((conv) => this.toConversationDetailDto(conv)),
+      total,
+      limit,
+      offset,
     };
   }
 
   async getConversation(
-    sessionId: string,
+    ownerUserId: string,
     conversationId: string,
   ): Promise<ConversationDetailResponseDto> {
     const conversation = await this.conversationRepo.findOne({
-      where: { id: conversationId, sessionId },
+      where: { id: conversationId, ownerUserId },
       relations: { file: true },
     });
 
@@ -128,21 +165,16 @@ export class ConversationsService {
       );
     }
 
-    return {
-      conversationId: conversation.id,
-      fileId: conversation.fileId,
-      fileName: restorePdfFilename(conversation.file.originalName),
-      createdAt: conversation.createdAt.toISOString(),
-    };
+    return this.toConversationDetailDto(conversation);
   }
 
   async sendMessage(
-    sessionId: string,
+    ownerUserId: string,
     conversationId: string,
     dto: SendMessageDto,
   ): Promise<SendMessageResponseDto> {
     const conversation = await this.conversationRepo.findOne({
-      where: { id: conversationId, sessionId },
+      where: { id: conversationId, ownerUserId },
       relations: { file: true },
     });
 
@@ -232,17 +264,28 @@ export class ConversationsService {
         userMessage: userMessage.content,
       });
 
+      const sanitizedReply = this.signalPlotValidator.sanitizeMarkdownPlots(
+        reply.content,
+      );
+
       assistantMessage.status = MessageStatus.COMPLETED;
-      assistantMessage.content = reply.content;
+      assistantMessage.content = sanitizedReply.content;
       assistantMessage.citationsJson = reply.citations;
       assistantMessage.model = reply.model;
       assistantMessage.promptVersion = PROMPT_VERSION;
       assistantMessage.errorCode = null;
       const savedAssistant = await this.messageRepo.save(assistantMessage);
 
+      const nextTitle =
+        conversation.title ??
+        userMessage.content.replace(/\s+/g, ' ').trim().slice(0, 120);
+
       await this.conversationRepo.update(
         { id: conversation.id },
-        { providerConversationRef: reply.providerResponseId },
+        {
+          providerConversationRef: reply.providerResponseId,
+          title: nextTitle || null,
+        },
       );
 
       return {
@@ -271,12 +314,12 @@ export class ConversationsService {
   }
 
   async listMessages(
-    sessionId: string,
+    ownerUserId: string,
     conversationId: string,
     query: ListMessagesQueryDto,
   ): Promise<ListMessagesResponseDto> {
     const conversation = await this.conversationRepo.findOne({
-      where: { id: conversationId, sessionId },
+      where: { id: conversationId, ownerUserId },
     });
 
     if (!conversation) {
@@ -446,6 +489,19 @@ export class ConversationsService {
       driverError?: { code?: unknown };
     };
     return err.code === '23505' || err.driverError?.code === '23505';
+  }
+
+  private toConversationDetailDto(
+    conversation: ConversationEntity,
+  ): ConversationDetailResponseDto {
+    return {
+      conversationId: conversation.id,
+      fileId: conversation.fileId,
+      fileName: restorePdfFilename(conversation.file!.originalName),
+      title: conversation.title,
+      createdAt: conversation.createdAt.toISOString(),
+      updatedAt: conversation.updatedAt.toISOString(),
+    };
   }
 
   private toMessageItemDto(message: MessageEntity): MessageItemDto {

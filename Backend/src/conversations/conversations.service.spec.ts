@@ -11,10 +11,15 @@ import {
   MessageStatus,
 } from '../database/entities/message.entity';
 import { ConversationsService } from './conversations.service';
+import {
+  INVALID_SIGNAL_PLOT_NOTICE,
+  SignalPlotValidator,
+} from './signal-plot.validator';
 
 function makeReadyConversation(): ConversationEntity {
   const file = Object.assign(new FileEntity(), {
     id: 'file-1',
+    ownerUserId: 'owner-1',
     sessionId: 'sess-1',
     originalName: 'signals.pdf',
     status: FileStatus.READY,
@@ -22,10 +27,13 @@ function makeReadyConversation(): ConversationEntity {
   });
   return Object.assign(new ConversationEntity(), {
     id: 'conv-1',
+    ownerUserId: 'owner-1',
     sessionId: 'sess-1',
     fileId: 'file-1',
+    title: null,
     file,
     createdAt: new Date('2026-12-06T12:00:00.000Z'),
+    updatedAt: new Date('2026-12-06T12:00:00.000Z'),
   });
 }
 
@@ -52,6 +60,7 @@ describe('ConversationsService', () => {
   let service: ConversationsService;
   let conversationRepo: {
     findOne: jest.Mock;
+    findAndCount: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
@@ -73,6 +82,7 @@ describe('ConversationsService', () => {
   beforeEach(() => {
     conversationRepo = {
       findOne: jest.fn(),
+      findAndCount: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
       update: jest.fn(),
@@ -111,6 +121,7 @@ describe('ConversationsService', () => {
       dataSource as unknown as DataSource,
       aiProvider,
       configService,
+      new SignalPlotValidator(),
     );
   });
 
@@ -133,11 +144,15 @@ describe('ConversationsService', () => {
       .mockResolvedValueOnce(existingUser)
       .mockResolvedValueOnce(completedAssistant);
 
-    const res = await service.sendMessage('sess-1', 'conv-1', {
+    const res = await service.sendMessage('owner-1', 'conv-1', {
       content: 'سوال تکراری',
       clientMessageId: 'cid-1',
     });
 
+    expect(conversationRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 'conv-1', ownerUserId: 'owner-1' },
+      relations: { file: true },
+    });
     expect(res.assistantMessage.id).toBe('asst-1');
     expect(res.assistantMessage.content).toBe('پاسخ ذخیره‌شده');
     expect(aiProvider.generateReply).not.toHaveBeenCalled();
@@ -163,7 +178,7 @@ describe('ConversationsService', () => {
       .mockResolvedValueOnce(pendingAssistant);
 
     await expect(
-      service.sendMessage('sess-1', 'conv-1', {
+      service.sendMessage('owner-1', 'conv-1', {
         content: 'سوال در حال پردازش',
         clientMessageId: 'cid-2',
       }),
@@ -195,7 +210,7 @@ describe('ConversationsService', () => {
       .mockResolvedValueOnce(existingUser)
       .mockResolvedValueOnce(failedAssistant);
 
-    const res = await service.sendMessage('sess-1', 'conv-1', {
+    const res = await service.sendMessage('owner-1', 'conv-1', {
       content: 'سوال قبلی ناموفق',
       clientMessageId: 'cid-3',
     });
@@ -203,6 +218,13 @@ describe('ConversationsService', () => {
     expect(aiProvider.generateReply).toHaveBeenCalledTimes(1);
     expect(res.assistantMessage.status).toBe(MessageStatus.COMPLETED);
     expect(res.assistantMessage.content).toBe('پاسخ دستیار');
+    expect(conversationRepo.update).toHaveBeenCalledWith(
+      { id: 'conv-1' },
+      {
+        providerConversationRef: 'resp-1',
+        title: 'سوال قبلی ناموفق',
+      },
+    );
   });
 
   it('recovers from PostgreSQL 23505 unique-violation race on clientMessageId', async () => {
@@ -229,7 +251,7 @@ describe('ConversationsService', () => {
       driverError: { code: '23505' },
     });
 
-    const res = await service.sendMessage('sess-1', 'conv-1', {
+    const res = await service.sendMessage('owner-1', 'conv-1', {
       content: 'درخواست همزمان',
       clientMessageId: 'cid-race',
     });
@@ -264,7 +286,7 @@ describe('ConversationsService', () => {
     );
 
     await expect(
-      service.sendMessage('sess-1', 'conv-1', { content: 'سوال' }),
+      service.sendMessage('owner-1', 'conv-1', { content: 'سوال' }),
     ).rejects.toMatchObject({
       code: ErrorCode.AI_TIMEOUT,
       httpStatus: HttpStatus.GATEWAY_TIMEOUT,
@@ -285,10 +307,105 @@ describe('ConversationsService', () => {
     conversationRepo.findOne.mockResolvedValue(conv);
 
     await expect(
-      service.sendMessage('sess-1', 'conv-1', { content: 'سلام' }),
+      service.sendMessage('owner-1', 'conv-1', { content: 'سلام' }),
     ).rejects.toMatchObject({
       code: ErrorCode.FILE_NOT_READY,
       httpStatus: HttpStatus.CONFLICT,
     });
+  });
+
+  it('lists owner conversations with optional fileId filter', async () => {
+    const conv = makeReadyConversation();
+    conv.title = 'تبدیل فوریه پیوسته';
+    conversationRepo.findAndCount.mockResolvedValueOnce([[conv], 1]);
+
+    const res = await service.listConversations('owner-1', {
+      limit: 10,
+      offset: 0,
+      fileId: 'file-1',
+    });
+
+    expect(conversationRepo.findAndCount).toHaveBeenCalledWith({
+      where: { ownerUserId: 'owner-1', fileId: 'file-1' },
+      relations: { file: true },
+      order: { updatedAt: 'DESC' },
+      take: 10,
+      skip: 0,
+    });
+    expect(res.total).toBe(1);
+    expect(res.items[0].title).toBe('تبدیل فوریه پیوسته');
+    expect(res.items[0].conversationId).toBe('conv-1');
+  });
+
+  it('sanitizes signal-plot blocks in assistant reply (keeps valid, neutralizes invalid)', async () => {
+    conversationRepo.findOne.mockResolvedValue(makeReadyConversation());
+    const userMsg = makeMessage({
+      id: 'user-plot',
+      seq: 3,
+      content: 'اگر فرکانس دو برابر شود نمودار را رسم کن',
+    });
+    const pendingAssistant = makeMessage({
+      id: 'asst-plot',
+      seq: 4,
+      parentMessageId: 'user-plot',
+      role: MessageRole.ASSISTANT,
+      status: MessageStatus.PENDING,
+      content: '',
+    });
+
+    dataSource.transaction.mockResolvedValueOnce({
+      userMessage: userMsg,
+      assistantMessage: pendingAssistant,
+    });
+
+    messageRepo.find.mockResolvedValueOnce([
+      makeMessage({
+        id: 'prev-asst',
+        seq: 2,
+        role: MessageRole.ASSISTANT,
+        content: 'پاسخ اولیه با فرکانس f0',
+      }),
+      makeMessage({
+        id: 'prev-user',
+        seq: 1,
+        role: MessageRole.USER,
+        content: 'سیگنال سینوسی را رسم کن',
+      }),
+    ]);
+
+    aiProvider.generateReply.mockResolvedValueOnce({
+      content: [
+        'نمودار صحیح:',
+        '```signal-plot',
+        '{"kind":"discrete","title":"x[n]","samples":[{"x":0,"y":1},{"x":1,"y":0.5}],"extra":"ignored"}',
+        '```',
+        'نمودار خراب:',
+        '```signal-plot',
+        '{"kind":"discrete","title":"bad","samples":[{"x":0.5,"y":1},{"x":1,"y":2}]}',
+        '```',
+      ].join('\n'),
+      citations: [],
+      model: 'mock',
+      providerResponseId: 'resp-plot',
+    });
+
+    const res = await service.sendMessage('owner-1', 'conv-1', {
+      content: 'اگر فرکانس دو برابر شود نمودار را رسم کن',
+    });
+
+    expect(aiProvider.generateReply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        history: [
+          { role: MessageRole.USER, content: 'سیگنال سینوسی را رسم کن' },
+          { role: MessageRole.ASSISTANT, content: 'پاسخ اولیه با فرکانس f0' },
+        ],
+      }),
+    );
+    expect(res.assistantMessage.content).toContain(
+      '{"kind":"discrete","title":"x[n]","samples":[{"x":0,"y":1},{"x":1,"y":0.5}]}',
+    );
+    expect(res.assistantMessage.content).not.toContain('"extra"');
+    expect(res.assistantMessage.content).toContain(INVALID_SIGNAL_PLOT_NOTICE);
+    expect(res.assistantMessage.content).not.toContain('"title":"bad"');
   });
 });

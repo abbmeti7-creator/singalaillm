@@ -6,6 +6,7 @@ import { FileEntity } from '../database/entities/file.entity';
 import { MessageEntity } from '../database/entities/message.entity';
 import { ConversationsController } from './conversations.controller';
 import { ConversationsService } from './conversations.service';
+import { SignalPlotValidator } from './signal-plot.validator';
 
 @Module({
   imports: [
@@ -13,7 +14,7 @@ import { ConversationsService } from './conversations.service';
     AiModule,
   ],
   controllers: [ConversationsController],
-  providers: [ConversationsService],
-  exports: [ConversationsService],
+  providers: [ConversationsService, SignalPlotValidator],
+  exports: [ConversationsService, SignalPlotValidator],
 })
 export class ConversationsModule {}

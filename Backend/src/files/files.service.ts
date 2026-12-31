@@ -17,12 +17,20 @@ import {
   type StorageService,
 } from '../storage/storage.interface';
 import { FileStatusResponseDto } from './dto/file-status-response.dto';
+import { ListFilesQueryDto } from './dto/list-files-query.dto';
+import { ListFilesResponseDto } from './dto/list-files-response.dto';
 import { UploadFileResponseDto } from './dto/upload-file-response.dto';
 import { FileProcessingJobData } from './file-processing.processor';
-import { PdfValidator } from './pdf.validator';
 import { restorePdfFilename } from './pdf-filename';
+import { PdfValidator } from './pdf.validator';
 
 export const FILE_PROCESSING_QUEUE = 'file-processing';
+
+export interface FileContentResult {
+  buffer: Buffer;
+  fileName: string;
+  mimeType: string;
+}
 
 @Injectable()
 export class FilesService {
@@ -43,6 +51,7 @@ export class FilesService {
   }
 
   async uploadFile(
+    ownerUserId: string,
     sessionId: string,
     file: Express.Multer.File | undefined,
   ): Promise<UploadFileResponseDto> {
@@ -60,6 +69,7 @@ export class FilesService {
     await this.storageService.save(storageKey, validFile.buffer);
 
     const entity = this.fileRepo.create({
+      ownerUserId,
       sessionId,
       originalName,
       mimeType: validFile.mimetype || 'application/pdf',
@@ -80,12 +90,34 @@ export class FilesService {
     };
   }
 
+  async listFiles(
+    ownerUserId: string,
+    query: ListFilesQueryDto,
+  ): Promise<ListFilesResponseDto> {
+    const limit = query.limit ?? 20;
+    const offset = query.offset ?? 0;
+
+    const [rows, total] = await this.fileRepo.findAndCount({
+      where: { ownerUserId },
+      order: { createdAt: 'DESC' },
+      take: limit,
+      skip: offset,
+    });
+
+    return {
+      items: rows.map((file) => this.toFileStatusDto(file)),
+      total,
+      limit,
+      offset,
+    };
+  }
+
   async getFileStatus(
-    sessionId: string,
+    ownerUserId: string,
     fileId: string,
   ): Promise<FileStatusResponseDto> {
     const file = await this.fileRepo.findOne({
-      where: { id: fileId, sessionId },
+      where: { id: fileId, ownerUserId },
     });
 
     if (!file) {
@@ -96,22 +128,56 @@ export class FilesService {
       );
     }
 
+    return this.toFileStatusDto(file);
+  }
+
+  async getFileContent(
+    ownerUserId: string,
+    fileId: string,
+  ): Promise<FileContentResult> {
+    const file = await this.fileRepo.findOne({
+      where: { id: fileId, ownerUserId },
+    });
+
+    if (!file) {
+      throw new AppError(
+        ErrorCode.FILE_NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        'فایل درخواستی یافت نشد.',
+      );
+    }
+
+    let buffer: Buffer;
+    try {
+      buffer = await this.storageService.read(file.storageKey);
+    } catch (error) {
+      const errCode =
+        error && typeof error === 'object'
+          ? (error as { code?: unknown }).code
+          : undefined;
+      if (errCode === 'ENOENT') {
+        throw new AppError(
+          ErrorCode.FILE_NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          'محتوای فایل درخواستی یافت نشد.',
+        );
+      }
+      throw error;
+    }
+
     return {
-      fileId: file.id,
+      buffer,
       fileName: restorePdfFilename(file.originalName),
-      status: file.status,
-      errorMessage: file.errorMessage,
-      sizeBytes: file.sizeBytes,
-      createdAt: file.createdAt.toISOString(),
+      mimeType: 'application/pdf',
     };
   }
 
   async retryFile(
-    sessionId: string,
+    ownerUserId: string,
     fileId: string,
   ): Promise<UploadFileResponseDto> {
     const file = await this.fileRepo.findOne({
-      where: { id: fileId, sessionId },
+      where: { id: fileId, ownerUserId },
     });
 
     if (!file) {
@@ -149,6 +215,17 @@ export class FilesService {
       fileId: file.id,
       fileName: restorePdfFilename(file.originalName),
       status: file.status,
+    };
+  }
+
+  private toFileStatusDto(file: FileEntity): FileStatusResponseDto {
+    return {
+      fileId: file.id,
+      fileName: restorePdfFilename(file.originalName),
+      status: file.status,
+      errorMessage: file.errorMessage,
+      sizeBytes: file.sizeBytes,
+      createdAt: file.createdAt.toISOString(),
     };
   }
 
