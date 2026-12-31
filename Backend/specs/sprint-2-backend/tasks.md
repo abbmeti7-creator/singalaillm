@@ -18,7 +18,7 @@ Organized **User Story by User Story** (`US-012` → `US-011` → `US-006/007/00
 | S2-T6 | **Verification (`S2-BE-15`):** Unit Tests, User A↔B E2E Suite & Docs | (parent: no agent) | `src/auth/auth.service.spec.ts, src/conversations/signal-plot.validator.spec.ts, src/feedback/feedback.service.spec.ts, src/conversations/conversations.service.spec.ts, test/app.e2e-spec.ts, README_Backend.md` | S2-T3, S2-T4, S2-T5 | R1–R14 | done |
 | S2-T6.1 | Unit tests (`AuthService`, `SignalPlotValidator`, `FeedbackService`, updated `ConversationsService`) | tester | `src/auth/auth.service.spec.ts, src/conversations/signal-plot.validator.spec.ts, src/feedback/feedback.service.spec.ts, src/conversations/conversations.service.spec.ts` | S2-T3, S2-T5 | R2, R3, R4, R9, R13, R14 | done |
 | S2-T6.2 | E2E suite (User A↔B isolation, auth lifecycle, library, PDF content, parameter follow-up, feedback) & `README_Backend.md` | tester | `test/app.e2e-spec.ts, README_Backend.md` | S2-T3, S2-T4, S2-T5 | R1–R14 | done |
-| S2-T7 | Final Sprint 2 Coverage Check & Security Audit | reviewer | none (read-only) | S2-T6 | R1–R14 | todo |
+| S2-T7 | Final Sprint 2 Coverage Check & Security Audit | reviewer | none (read-only) | S2-T6 | R1–R14 | done |
 
 Status values: `todo` | `in-progress` | `blocked` | `review` | `done`
 
@@ -229,24 +229,24 @@ Needs from others:  <contract changes, questions>
 ## Final coverage check (S2-T7, reviewer)
 | Requirement | Tasks | Test | Passing |
 |-------------|-------|------|---------|
-| R1 | S2-T1 (S2-T1.1) | `Sprint2Auth` migration run/revert/run | ☐ |
-| R2 | S2-T1 (S2-T1.2), S2-T6.1 | `auth.service.spec.ts` + `app.e2e-spec.ts` (`POST /auth/register`, 409 duplicate) | ☐ |
-| R3 | S2-T1 (S2-T1.2), S2-T6.1 | `auth.service.spec.ts` + `app.e2e-spec.ts` (`POST /auth/login`, 401 invalid) | ☐ |
-| R4 | S2-T1 (S2-T1.2), S2-T6.1 | `auth.service.spec.ts` + `app.e2e-spec.ts` (`POST /auth/logout`, `GET /auth/me` 401) | ☐ |
-| R5 | S2-T1, S2-T2, S2-T6.2 | `app.e2e-spec.ts` (unauthenticated 401 & User A↔B 404 across all resources) | ☐ |
-| R6 | S2-T2 (S2-T2.1) | `Sprint2Ownership` migration + legacy unowned row isolation test | ☐ |
-| R7 | S2-T2 (S2-T2.2), S2-T6.2 | `app.e2e-spec.ts` (`GET /files` owner-scoped pagination) | ☐ |
-| R8 | S2-T2 (S2-T2.3), S2-T6.2 | `app.e2e-spec.ts` (`GET /conversations`, auto-title, relogin recovery) | ☐ |
-| R9 | S2-T3, S2-T6.1 | `signal-plot.validator.spec.ts` (valid/invalid continuous & discrete plots) | ☐ |
-| R10 | S2-T3, S2-T6.2 | `app.e2e-spec.ts` (2-turn parameter-change continuity) | ☐ |
-| R11 | S2-T1, S2-T3, S2-T6.2 | `http-exception.filter.spec.ts` + `app.e2e-spec.ts` (`401/404/409/429`) | ☐ |
-| R12 | S2-T4, S2-T6.2 | `app.e2e-spec.ts` (`GET /files/:id/content` 200 PDF for owner, 404 for User B) | ☐ |
-| R13 | S2-T5, S2-T6.1, S2-T6.2 | `feedback.service.spec.ts` + `app.e2e-spec.ts` (`POST /messages/:id/feedback`) | ☐ |
-| R14 | S2-T6 (S2-T6.1, S2-T6.2) | `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint` | ☐ |
+| R1 | S2-T1 (S2-T1.1) | `Sprint2Auth` migration run/revert/run | ☑ |
+| R2 | S2-T1 (S2-T1.2), S2-T6.1 | `auth.service.spec.ts` + `app.e2e-spec.ts` (`POST /auth/register`, 409 duplicate) | ☑ |
+| R3 | S2-T1 (S2-T1.2), S2-T6.1 | `auth.service.spec.ts` + `app.e2e-spec.ts` (`POST /auth/login`, 401 invalid) | ☑ |
+| R4 | S2-T1 (S2-T1.2), S2-T6.1 | `auth.service.spec.ts` + `app.e2e-spec.ts` (`POST /auth/logout`, `GET /auth/me` 401) | ☑ |
+| R5 | S2-T1, S2-T2, S2-T6.2 | `app.e2e-spec.ts` (unauthenticated 401 & User A↔B 404 across all resources) | ☑ |
+| R6 | S2-T2 (S2-T2.1) | `Sprint2Ownership` migration + legacy unowned row isolation test | ☑ |
+| R7 | S2-T2 (S2-T2.2), S2-T6.2 | `app.e2e-spec.ts` (`GET /files` owner-scoped pagination) | ☑ |
+| R8 | S2-T2 (S2-T2.3), S2-T6.2 | `app.e2e-spec.ts` (`GET /conversations`, auto-title, relogin recovery) | ☑ |
+| R9 | S2-T3, S2-T6.1 | `signal-plot.validator.spec.ts` (valid/invalid continuous & discrete plots) | ☑ |
+| R10 | S2-T3, S2-T6.2 | `app.e2e-spec.ts` (2-turn parameter-change continuity) | ☑ |
+| R11 | S2-T1, S2-T3, S2-T6.2 | `http-exception.filter.spec.ts` + `app.e2e-spec.ts` (`401/404/409/429`) | ☑ |
+| R12 | S2-T4, S2-T6.2 | `app.e2e-spec.ts` (`GET /files/:id/content` 200 PDF for owner, 404 for User B) | ☑ |
+| R13 | S2-T5, S2-T6.1, S2-T6.2 | `feedback.service.spec.ts` + `app.e2e-spec.ts` (`POST /messages/:id/feedback`) | ☑ |
+| R14 | S2-T6 (S2-T6.1, S2-T6.2) | `npm test`, `npm run test:e2e`, `npm run build`, `npm run lint` | ☑ |
 
-- [ ] Every requirement has at least one passing test
-- [ ] No task or subtask has an empty `Covers` column
-- [ ] Every parent task has all subtasks `done` and a passing parent check
-- [ ] No two parallel subtasks own the same file
-- [ ] No file edited outside its task's `Owns`
-- [ ] Deviations log reviewed; `design.md` updated where needed
+- [x] Every requirement has at least one passing test
+- [x] No task or subtask has an empty `Covers` column
+- [x] Every parent task has all subtasks `done` and a passing parent check
+- [x] No two parallel subtasks own the same file
+- [x] No file edited outside its task's `Owns`
+- [x] Deviations log reviewed; `design.md` updated where needed
