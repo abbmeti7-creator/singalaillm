@@ -1,11 +1,10 @@
 import { getApiBaseUrl } from "../../../lib/api-base-url";
 
-type FeedbackCategory = "math" | "citation" | "other";
+export type FeedbackCategory = "math_error" | "source_error" | "method_error" | "format_error" | "plot_error" | "other";
 
-/** This payload is provisional pending the S2-BE-14 feedback DTO. */
-type MessageFeedback =
-  | { rating: "positive" }
-  | { rating: "negative"; category: FeedbackCategory };
+export type MessageFeedback =
+  | { rating: "helpful" }
+  | { rating: "unhelpful"; errorCategory: FeedbackCategory };
 
 export class FeedbackApiError extends Error {
   constructor(public readonly status: number) {

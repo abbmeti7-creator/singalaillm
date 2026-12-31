@@ -276,6 +276,7 @@ export function useChat() {
       const chunks = splitRevealChunks(answer.content);
       setMessages((previous) => [...previous, {
         id: answer.id,
+        serverId: getChatMode() === "api" ? answer.id : undefined,
         role: "assistant",
         content: answer.content,
         status: "completed",

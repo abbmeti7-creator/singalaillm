@@ -1,3 +1,4 @@
+import AnswerFeedback from "./AnswerFeedback";
 import MessageContent from "./MessageContent";
 import SourceReference from "./SourceReference";
 import SignalPlot from "../../plots/components/SignalPlot";
@@ -54,6 +55,10 @@ export function AIMessage({
           conversationFileId={conversationFileId}
         />
       )}
+      {process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true" &&
+        message.status === "completed" && message.serverId && (
+          <AnswerFeedback key={message.serverId} messageId={message.serverId} />
+        )}
     </article>
   );
 }
