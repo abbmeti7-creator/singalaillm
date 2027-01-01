@@ -20,6 +20,24 @@ export default function AccountForm({ mode }: { mode: "login" | "register" }) {
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
+  function enterChat(href: string) {
+    if (!document.startViewTransition ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      router.replace(href);
+      return;
+    }
+
+    const root = document.documentElement;
+    if (root.hasAttribute("data-chat-entry")) return;
+    root.setAttribute("data-chat-entry", "");
+    const transition = document.startViewTransition(async () => {
+      router.replace(href);
+      await waitForChat();
+    });
+    const clearEntry = () => root.removeAttribute("data-chat-entry");
+    void transition.finished.then(clearEntry, clearEntry);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (request.current) return;
@@ -50,7 +68,9 @@ export default function AccountForm({ mode }: { mode: "login" | "register" }) {
       } else {
         await login(validation.input, controller.signal);
       }
-      if (!controller.signal.aborted) router.replace(signup ? "/login" : "/");
+      if (!controller.signal.aborted) {
+        enterChat("/");
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       if (!signup && error instanceof SessionApiError && [400, 401].includes(error.status ?? 0)) {
@@ -127,17 +147,8 @@ export default function AccountForm({ mode }: { mode: "login" | "register" }) {
               <Link
                 href="/?entry=demo"
                 onNavigate={(event) => {
-                  if (!document.startViewTransition ||
-                      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
                   event.preventDefault();
-                  const root = document.documentElement;
-                  if (root.hasAttribute("data-chat-entry")) return;
-                  root.setAttribute("data-chat-entry", "");
-                  const transition = document.startViewTransition(async () => {
-                    router.replace("/?entry=demo");
-                    await waitForChat();
-                  });
-                  void transition.finished.finally(() => root.removeAttribute("data-chat-entry"));
+                  enterChat("/?entry=demo");
                 }}
               >
                 ورود آزمایشی به چت
@@ -164,7 +175,7 @@ function waitForChat() {
       resolve();
     }
     function check() {
-      const composer = document.querySelector<HTMLElement>(".signal-demo-entry [data-signal-composer]");
+      const composer = document.querySelector<HTMLElement>(".signal-app [data-signal-composer]");
       if (composer?.getClientRects().length) finish();
     }
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });

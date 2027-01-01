@@ -2,6 +2,7 @@
   --account-ink: light-dark(#211b2a, #faf7ff);
   --account-accent: light-dark(#564db1, #a59bf9);
   --account-error: light-dark(#a51d35, #ff96aa);
+  --account-field-bg: light-dark(#f5ebf8, #333333);
   display: grid;
   place-items: center;
   min-height: 100dvh;
@@ -32,11 +33,14 @@
 .signal-account-field {
   gap: 9px;
   padding-inline: 15px;
-  background: light-dark(#ffffff24, #333333);
+  background: var(--account-field-bg);
   color: var(--account-accent);
 }
 
-.signal-account-field:focus-within { outline: 2px solid var(--account-accent); outline-offset: 3px; }
+.signal-account-field:focus-within {
+  border-color: var(--account-accent);
+  box-shadow: inset 0 0 0 1px var(--account-accent);
+}
 .signal-account-field input {
   flex: 1;
   min-width: 0;
@@ -48,6 +52,12 @@
 }
 .signal-account-field input:placeholder-shown { direction: rtl; }
 .signal-account-field input::placeholder { color: var(--account-accent); opacity: 1; }
+
+.signal-account-field input:is(:autofill, :-webkit-autofill) {
+  -webkit-text-fill-color: var(--account-ink);
+  caret-color: var(--account-ink);
+  box-shadow: inset 0 0 0 1000px var(--account-field-bg);
+}
 
 .signal-account-error, .signal-account-notice {
   display: flex;
