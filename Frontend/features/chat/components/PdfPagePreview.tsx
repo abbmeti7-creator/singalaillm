@@ -11,15 +11,17 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url
 ).toString();
 
+const protectedPdfOptions = { withCredentials: true };
+
 interface PdfPagePreviewProps {
-  pdfUrl: string;
+  pdfSource: string | File;
   page: number;
   numPages: number | null;
   onPageCount: (count: number) => void;
 }
 
 export default function PdfPagePreview({
-  pdfUrl,
+  pdfSource,
   page,
   numPages,
   onPageCount,
@@ -55,7 +57,8 @@ export default function PdfPagePreview({
     >
       <div className="mx-auto w-fit max-w-full">
         <Document
-          file={pdfUrl}
+          file={pdfSource}
+          options={typeof pdfSource === "string" ? protectedPdfOptions : undefined}
           onLoadSuccess={({ numPages }) => onPageCount(numPages)}
           loading="در حال بارگذاری PDF..."
           error="خطا در نمایش فایل PDF"

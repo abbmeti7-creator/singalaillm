@@ -1,0 +1,169 @@
+.signal-welcome-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: clamp(48px, 9vh, 70px);
+  margin: 0 auto 12px;
+  gap: 5px;
+  pointer-events: none;
+}
+.signal-welcome-mark > span {
+  width: 6px;
+  border-radius: 999px;
+  background: linear-gradient(#6745c8, #45249d);
+  box-shadow: 0 0 12px #6745c826;
+}
+:root[data-theme="dark"] .signal-welcome-mark > span {
+  background: linear-gradient(#d5c7ff, #8e79ff);
+  box-shadow: 0 0 14px #9b79ff60;
+}
+
+@property --signal-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-chat-entry] {
+    --entry-ease: cubic-bezier(.333333, 0, .666667, 1);
+    --mark-time: 770ms 60ms var(--entry-ease);
+  }
+  .signal-account .signal-welcome-mark > span {
+    animation: login-wave 3500ms ease-in-out infinite;
+    animation-delay: var(--beat);
+  }
+  [data-chat-entry] .signal-welcome-mark > span {
+    animation: none;
+    view-transition-name: var(--bar);
+  }
+  .signal-welcome-mark > span:nth-child(1) { --bar: signal-bar-1; --beat: 0ms; }
+  .signal-welcome-mark > span:nth-child(2) { --bar: signal-bar-2; --beat: 85ms; }
+  .signal-welcome-mark > span:nth-child(3) { --bar: signal-bar-3; --beat: 170ms; }
+  .signal-welcome-mark > span:nth-child(4) { --bar: signal-bar-4; --beat: 255ms; }
+  .signal-welcome-mark > span:nth-child(5) { --bar: signal-bar-5; --beat: 340ms; }
+  .signal-welcome-mark > span:nth-child(6) { --bar: signal-bar-6; --beat: 425ms; }
+  .signal-welcome-mark > span:nth-child(7) { --bar: signal-bar-7; --beat: 510ms; }
+  [data-chat-entry] .signal-welcome-title > span:last-child {
+    display: block;
+    view-transition-name: signal-greeting;
+  }
+  [data-chat-entry] .signal-welcome [data-signal-composer] { view-transition-name: signal-input; }
+  [data-chat-entry] .signal-collapsed-rail { view-transition-name: signal-rail; }
+  [data-chat-entry] .signal-quick-help { view-transition-name: signal-help; }
+
+  :root[data-chat-entry]::view-transition-old(root) {
+    animation: entry-out 350ms var(--entry-ease) both;
+  }
+  :root[data-chat-entry]::view-transition-new(root) {
+    animation: entry-light 840ms 300ms var(--entry-ease) both;
+  }
+  ::view-transition-group(signal-bar-1),
+  ::view-transition-group(signal-bar-2),
+  ::view-transition-group(signal-bar-3),
+  ::view-transition-group(signal-bar-4),
+  ::view-transition-group(signal-bar-5),
+  ::view-transition-group(signal-bar-6),
+  ::view-transition-group(signal-bar-7) {
+    z-index: 5;
+    animation-duration: 770ms;
+    animation-delay: 60ms;
+    animation-fill-mode: both;
+    animation-timing-function: var(--entry-ease);
+  }
+  ::view-transition-old(signal-bar-1),
+  ::view-transition-old(signal-bar-2),
+  ::view-transition-old(signal-bar-3),
+  ::view-transition-old(signal-bar-4),
+  ::view-transition-old(signal-bar-5),
+  ::view-transition-old(signal-bar-6),
+  ::view-transition-old(signal-bar-7) { animation: none; opacity: 0; }
+  ::view-transition-new(signal-bar-1),
+  ::view-transition-new(signal-bar-2),
+  ::view-transition-new(signal-bar-3),
+  ::view-transition-new(signal-bar-4),
+  ::view-transition-new(signal-bar-5),
+  ::view-transition-new(signal-bar-6),
+  ::view-transition-new(signal-bar-7) {
+    animation: entry-wave var(--mark-time) both;
+    /* Each bar follows the logo's travel with its own phase. */
+    --pulse: calc(sin(pi * var(--signal-progress)) * sin(var(--phase) + 7 * var(--signal-progress)));
+    transform: scaleY(calc(1 + .24 * var(--pulse)));
+  }
+  ::view-transition-new(signal-bar-1) { --phase: 0; }
+  ::view-transition-new(signal-bar-2) { --phase: 1; }
+  ::view-transition-new(signal-bar-3) { --phase: 2; }
+  ::view-transition-new(signal-bar-4) { --phase: 3; }
+  ::view-transition-new(signal-bar-5) { --phase: 4; }
+  ::view-transition-new(signal-bar-6) { --phase: 5; }
+  ::view-transition-new(signal-bar-7) { --phase: 6; }
+  ::view-transition-new(signal-greeting) { animation: entry-up 470ms 560ms var(--entry-ease) both; }
+  ::view-transition-new(signal-input) { animation: entry-input 470ms 730ms var(--entry-ease) both; }
+  ::view-transition-new(signal-rail) { animation: entry-side 470ms 950ms var(--entry-ease) both; }
+  ::view-transition-new(signal-help) { animation: entry-up 470ms 1030ms var(--entry-ease) both; }
+}
+@keyframes entry-out {
+  to { opacity: 0; transform: translateY(-18px); }
+}
+@keyframes entry-light {
+  from { opacity: 0; transform: scale(.34); }
+}
+@keyframes login-wave {
+  0%, 44%, 100% { transform: scaleY(1); }
+  12% { transform: scaleY(.65); }
+  26% { transform: scaleY(1.18); }
+}
+@keyframes entry-wave {
+  from { --signal-progress: 0; }
+  to { --signal-progress: 1; }
+}
+@keyframes entry-up {
+  from { opacity: 0; transform: translateY(16px); }
+}
+@keyframes entry-input {
+  from { opacity: 0; transform: translateY(60px); }
+}
+@keyframes entry-side {
+  from { opacity: 0; transform: translateX(68px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-chat-exit] .signal-welcome-mark { view-transition-name: sign-out-logo; }
+  [data-chat-exit] .signal-account-shell { view-transition-name: sign-out-form; }
+  [data-chat-exit] .signal-account-shell .signal-welcome-mark { view-transition-name: sign-out-logo; }
+
+  :root[data-chat-exit]::view-transition-old(root) {
+    animation: sign-out-chat 580ms ease-in-out both;
+  }
+  :root[data-chat-exit]::view-transition-new(root) {
+    animation: sign-out-reveal 780ms 320ms ease-in-out both;
+  }
+  ::view-transition-group(sign-out-logo) {
+    z-index: 5;
+    animation-duration: 1020ms;
+    animation-delay: 40ms;
+    animation-fill-mode: both;
+    animation-timing-function: cubic-bezier(.333333, 0, .666667, 1);
+  }
+  ::view-transition-old(sign-out-logo) { animation: none; opacity: 0; }
+  ::view-transition-new(sign-out-logo) {
+    animation: sign-out-arc 1020ms 40ms cubic-bezier(.33, 0, .67, 1) both;
+  }
+  ::view-transition-new(sign-out-form) {
+    animation: sign-out-form 510ms 690ms ease-out both;
+  }
+}
+@keyframes sign-out-chat {
+  to { opacity: 0; transform: translateX(28px); }
+}
+@keyframes sign-out-reveal {
+  from { opacity: 0; }
+}
+@keyframes sign-out-arc {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(94px) scale(1.06); }
+}
+@keyframes sign-out-form {
+  from { opacity: 0; transform: translateX(-40px); }
+}

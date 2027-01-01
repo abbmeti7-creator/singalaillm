@@ -1,0 +1,134 @@
+.signal-pdf-composer {
+  position: relative;
+  --button: clamp(36px, 8vw, 48px);
+}
+
+.signal-pdf-composer > .signal-pdf-wrapper {
+  display: contents;
+}
+
+.signal-pdf-composer [data-signal-field]:focus-within {
+  border-color: var(--app-fg) !important;
+}
+
+.signal-pdf-composer[data-variant="welcome"] {
+  height: var(--button);
+}
+
+.signal-pdf-badge, .signal-pdf-bubble, .signal-pdf-orbit {
+  position: absolute;
+  left: 0;
+  z-index: 3;
+  color: var(--app-fg);
+}
+
+.signal-pdf-badge {
+  bottom: calc(var(--button) + 10px);
+  display: grid;
+  place-items: center;
+  width: var(--button);
+  height: var(--button);
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--composer-bg);
+  animation: pdf-rise 280ms ease-out;
+}
+
+.signal-pdf-orbit + .signal-pdf-badge {
+  visibility: hidden;
+  animation: none;
+}
+
+.signal-pdf-orbit {
+  bottom: 0;
+  width: var(--button);
+  height: var(--button);
+  pointer-events: none;
+  animation: pdf-orbit 1s linear infinite;
+}
+
+.signal-pdf-orbit::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 45%;
+  width: 7px;
+  height: 7px;
+  background: var(--app-fg);
+  box-shadow: 0 0 10px var(--accent);
+  border-radius: 50%;
+}
+
+.signal-pdf-bubble:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  direction: ltr;
+  gap: 4px;
+  width: min(322px, 100%);
+  bottom: max(calc(2 * var(--button) + 30px), calc(var(--input-height, 48px) + 14px));
+  padding: 8px 12px;
+  border-radius: 18px;
+  border: 1px solid var(--accent);
+  background: var(--composer-bg);
+  font-size: 13px;
+  animation: pdf-reveal 170ms ease-out;
+}
+
+.signal-pdf-bubble::after {
+  content: "";
+  position: absolute;
+  left: 15px;
+  bottom: -8px;
+  width: 15px;
+  height: 15px;
+  background: inherit;
+  border-right: inherit;
+  border-bottom: inherit;
+  transform: rotate(45deg) skew(-10deg,-10deg);
+}
+
+.signal-pdf-info {
+  flex: 1;
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.signal-pdf-info strong, .signal-pdf-info small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.signal-pdf-bubble button {
+  min-height: 32px;
+  padding: 3px 6px;
+  border-radius: 12px;
+}
+
+.signal-pdf-bubble button:hover, .signal-pdf-badge:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--composer-bg));
+}
+
+.signal-pdf-remove, .signal-pdf-error {
+  color: light-dark(#ac1735, #ffacba);
+}
+
+.signal-pdf-error {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@keyframes pdf-rise {
+  from { transform: translateY(36px) scale(.3); opacity: 0; }
+}
+@keyframes pdf-orbit {
+  to { transform: rotate(360deg); }
+}
+@keyframes pdf-reveal {
+  from { transform: translateY(6px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-pdf-composer * { animation: none !important; }
+}

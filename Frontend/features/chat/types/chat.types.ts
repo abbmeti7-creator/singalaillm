@@ -1,5 +1,6 @@
 export interface Source {
   section: string;
+  fileId?: string;
   page?: number | null;
   quote?: string;
 }

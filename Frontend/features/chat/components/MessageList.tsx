@@ -9,11 +9,13 @@ export default function MessageList({
   onResolve,
   resolveDisabled,
   onOpenSourcePage,
+  conversationFileId,
 }: {
   messages: Message[];
   conversationFileName?: string;
   onResolve?: (content: string) => boolean;
   resolveDisabled?: boolean;
+  conversationFileId?: string | null;
   onOpenSourcePage?: (page: number) => void;
 }) {
   const firstUserMessageId = messages.find((message) => message.role === "user")?.id;
@@ -77,6 +79,7 @@ export default function MessageList({
             onResolve={onResolve}
             resolveDisabled={resolveDisabled}
             onOpenSourcePage={onOpenSourcePage}
+            conversationFileId={conversationFileId}
           />
         )
       )}

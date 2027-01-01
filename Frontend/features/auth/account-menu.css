@@ -1,0 +1,68 @@
+.signal-account-menu {
+  position: fixed;
+  inset-inline-start: 18px;
+  bottom: 24px;
+  z-index: 40;
+  color: var(--app-fg);
+}
+.signal-account-menu summary {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  color: var(--accent-strong);
+  background: var(--app-bg);
+}
+.signal-account-menu summary::-webkit-details-marker { display: none; }
+.signal-account-menu-panel {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 52px;
+  width: min(200px, calc(100vw - 90px));
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: var(--app-bg);
+  box-shadow: 0 10px 30px #0003;
+}
+.signal-account-menu-panel p { padding: 6px 10px; font-size: .85rem; }
+.signal-account-menu-panel button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  color: light-dark(#a52643, #ffabaa);
+  border-radius: 10px;
+  text-align: start;
+}
+.signal-account-menu-panel button:hover { background: #e657701c; }
+
+.signal-account-menu-label { display: none; }
+.signal-sidebar-account {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.signal-sidebar-account .signal-account-menu {
+  position: relative;
+  inset: auto;
+}
+.signal-sidebar-account .signal-account-menu summary {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding-inline: 12px;
+  align-items: center;
+  border-radius: 12px;
+  background: transparent;
+}
+.signal-sidebar-account .signal-account-menu-label { display: inline; }
+.signal-sidebar-account .signal-account-menu-panel {
+  bottom: calc(100% + 8px);
+  inset-inline-start: 0;
+  width: 100%;
+}

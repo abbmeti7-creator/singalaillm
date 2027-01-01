@@ -1,3 +1,4 @@
+import AnswerFeedback from "./AnswerFeedback";
 import MessageContent from "./MessageContent";
 import SourceReference from "./SourceReference";
 import SignalPlot from "../../plots/components/SignalPlot";
@@ -10,6 +11,7 @@ interface AIMessageProps {
   message: Message;
   onResolve?: (content: string) => boolean;
   resolveDisabled?: boolean;
+  conversationFileId?: string | null;
   onOpenSourcePage?: (page: number) => void;
 }
 
@@ -18,6 +20,7 @@ export function AIMessage({
   onResolve,
   resolveDisabled,
   onOpenSourcePage,
+  conversationFileId,
 }: AIMessageProps) {
   const segments = parseSignalPlotBlocks(message.content);
 
@@ -49,8 +52,13 @@ export function AIMessage({
         <SourceReference
           sources={message.sources}
           onOpenPage={onOpenSourcePage}
+          conversationFileId={conversationFileId}
         />
       )}
+      {process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true" &&
+        message.status === "completed" && message.serverId && (
+          <AnswerFeedback key={message.serverId} messageId={message.serverId} />
+        )}
     </article>
   );
 }

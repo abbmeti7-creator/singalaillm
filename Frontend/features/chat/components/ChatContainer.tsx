@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useCallback, useState, useEffect, useRef, useSyncExternalStore } from "react";
-import type { ChangeEvent } from "react";
+import { useCallback, useState, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 import {
   AudioWaveform,
@@ -13,12 +13,17 @@ import {
   Sun,
 } from "lucide-react";
 
+import { getApiBaseUrl } from "../../../lib/api-base-url";
+import { useRouter } from "next/navigation";
+import RecentLibrary from "../../library/RecentLibrary";
+import SignalMark from "../../SignalMark";
 import ChatInput from "./ChatInput";
 import ChatError from "./ChatError";
 import MessageList from "./MessageList";
 import PdfUploadCard from "./PdfUploadCard";
 import PdfViewerModal from "./PdfViewerModal";
 
+import { listConversationHistory, type ConversationSummary } from "../services/history.api";
 import { useChat } from "../hooks/useChat";
 import { usePdfUpload } from "../hooks/usePdfUpload";
 
@@ -39,15 +44,16 @@ function subscribeTheme(notify: () => void) {
   return () => observer.disconnect();
 }
 
-export default function ChatContainer() {
+export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode } = {}) {
   const {
     messages,
-    activeFileNames,
     activeFile,
     updateActiveFile,
     conversationId,
     conversationHistory,
     openConversation,
+    openRemoteConversation,
+    remoteConversationId,
     isLoading,
     isRetrying,
     isRestoring,
@@ -70,7 +76,7 @@ export default function ChatContainer() {
   const {
     selectFile,
     selectPreviewFile,
-    previewUrl,
+    previewFile,
     retryUpload,
     canRetry: canRetryUpload,
     isUploading,
@@ -84,8 +90,108 @@ export default function ChatContainer() {
   });
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number } | null>(null);
+  const apiBaseUrl = getApiBaseUrl();
+  const pdfSource = activeFile?.mode === "api" && activeFile.status === "ready" && activeFile.id && apiBaseUrl
+    ? `${apiBaseUrl}/api/v1/files/${encodeURIComponent(activeFile.id)}/content`
+    : previewFile;
+  const [pdfViewerTarget, setPdfViewerTarget] = useState<{ page: number; libraryFile?: { id: string; name: string } } | null>(null);
   const closePdfViewer = useCallback(() => setPdfViewerTarget(null), []);
+  const remoteHistoryEnabled = process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true";
+  const [serverHistory, setServerHistory] = useState<ConversationSummary[]>([]);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [historyOffset, setHistoryOffset] = useState(0);
+  const [historyReload, setHistoryReload] = useState(0);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [openingHistory, setOpeningHistory] = useState(false);
+  const [openHistoryError, setOpenHistoryError] = useState(false);
+  const openRequest = useRef<AbortController | null>(null);
+  const restoreRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => openRequest.current?.abort(), []);
+  useEffect(() => {
+    if (!remoteHistoryEnabled || !sidebarOpen) return;
+    const controller = new AbortController();
+    const start = window.setTimeout(() => {
+      setHistoryBusy(true);
+      setHistoryError(false);
+      void listConversationHistory({ offset: historyOffset, signal: controller.signal }).then(
+        (page) => {
+          if (controller.signal.aborted) return;
+          setServerHistory(page.conversations);
+          setNextOffset(page.nextOffset);
+          setHistoryBusy(false);
+        },
+        () => {
+          if (controller.signal.aborted) return;
+          setHistoryError(true);
+          setHistoryBusy(false);
+        },
+      );
+    }, 0);
+    return () => {
+      window.clearTimeout(start);
+      controller.abort();
+    };
+  }, [remoteHistoryEnabled, sidebarOpen, historyOffset, historyReload, remoteConversationId]);
+
+  async function selectRemoteHistory(id: string) {
+    if (openRequest.current) return;
+    restoreRequest.current?.abort();
+    const controller = new AbortController();
+    openRequest.current = controller;
+    setOpeningHistory(true);
+    setOpenHistoryError(false);
+    try {
+      await openRemoteConversation(id, controller.signal);
+      resetUploadSelection();
+      setPdfViewerTarget(null);
+      setFollowLatest(true);
+      if (!window.matchMedia("(min-width: 48rem)").matches) setSidebarOpen(false);
+    } catch {
+      if (!controller.signal.aborted) setOpenHistoryError(true);
+    } finally {
+      openRequest.current = null;
+      if (!controller.signal.aborted) setOpeningHistory(false);
+    }
+  }
+
+  const restoreConversationFromUrl = useEffectEvent(async (id: string, signal: AbortSignal) => {
+    try {
+      await openRemoteConversation(id, signal);
+    } catch {
+      if (!signal.aborted) setOpenHistoryError(true);
+    }
+  });
+
+  useEffect(() => {
+    if (!remoteHistoryEnabled) return;
+    const id = new URLSearchParams(window.location.search).get("conversation");
+    if (!id) return;
+    const controller = new AbortController();
+    restoreRequest.current = controller;
+    const start = window.setTimeout(() => {
+      if (!controller.signal.aborted) void restoreConversationFromUrl(id, controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(start);
+      controller.abort();
+    };
+  }, [remoteHistoryEnabled]);
+
+  const previousRemoteId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!remoteHistoryEnabled || (!remoteConversationId && !previousRemoteId.current)) return;
+    previousRemoteId.current = remoteConversationId;
+    const url = new URL(window.location.href);
+    if (remoteConversationId) url.searchParams.set("conversation", remoteConversationId);
+    else url.searchParams.delete("conversation");
+    window.history.replaceState(null, "", url);
+  }, [remoteHistoryEnabled, remoteConversationId]);
+
+  const visibleHistory = remoteHistoryEnabled
+    ? serverHistory.map((item) => ({ id: item.conversationId, title: item.title ?? item.fileName }))
+    : conversationHistory;
+  const selectedHistoryId = remoteHistoryEnabled ? remoteConversationId : conversationId;
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
 
   useEffect(() => {
@@ -106,9 +212,16 @@ export default function ChatContainer() {
     }
   }
   const chatRef = useRef<HTMLElement | null>(null);
+  const [recentLibraryOpen, setRecentLibraryOpen] = useState(false);
+  const router = useRouter();
+  function openLibrary() {
+    if (process.env.NEXT_PUBLIC_REQUIRE_ACCOUNT_SESSION === "true") router.push("/library");
+    else libraryInputRef.current?.click();
+  }
+
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
   const previewInputRef = useRef<HTMLInputElement | null>(null);
-  const followRef = useRef(true);
+  const [followLatest, setFollowLatest] = useState(true);
 
   function handlePreviewFileSelection(
     event: ChangeEvent<HTMLInputElement>
@@ -119,26 +232,32 @@ export default function ChatContainer() {
   }
 
   useEffect(() => {
-    if (!followRef.current) return;
+    if (!followLatest) return;
 
     const frame = requestAnimationFrame(() => {
       const container = chatRef.current;
 
       container?.scrollTo({
         top: container.scrollHeight,
-        behavior: "smooth",
+        behavior: "auto",
       });
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [messages, isLoading, errorMessage]);
+  }, [messages, isLoading, errorMessage, followLatest]);
 
   function handleNewChat() {
+    restoreRequest.current?.abort();
+    if (remoteHistoryEnabled) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("conversation");
+      window.history.replaceState(null, "", url);
+    }
     resetUploadSelection();
     reset();
     setPdfViewerTarget(null);
     setSidebarOpen(false);
-    followRef.current = true;
+    setFollowLatest(true);
   }
 
   function handleLibrarySelection(
@@ -148,7 +267,7 @@ export default function ChatContainer() {
 
     if (file) {
       void selectFile(file);
-      followRef.current = true;
+      setFollowLatest(true);
 
       if (!window.matchMedia("(min-width: 48rem)").matches) {
         setSidebarOpen(false);
@@ -161,7 +280,7 @@ export default function ChatContainer() {
   function handleSend(content: string): boolean {
     if (!send(content)) return false;
     setEditDraft(null);
-    followRef.current = true;
+    setFollowLatest(true);
     return true;
   }
 
@@ -172,7 +291,7 @@ export default function ChatContainer() {
   }
 
   function handleRetry() {
-    followRef.current = true;
+    setFollowLatest(true);
     retry();
   }
 
@@ -219,32 +338,28 @@ export default function ChatContainer() {
 
             <button
               type="button"
-              onClick={() => libraryInputRef.current?.click()}
-              disabled={isUploading || isRestoring}
+              onClick={remoteHistoryEnabled ? () => setRecentLibraryOpen((open) => !open) : openLibrary}
+              aria-expanded={remoteHistoryEnabled ? recentLibraryOpen : undefined}
+              aria-controls={remoteHistoryEnabled && recentLibraryOpen ? "signal-recent-library" : undefined}
+              disabled={!remoteHistoryEnabled && (isUploading || isRestoring)}
               className="signal-sidebar-action"
             >
               <SquarePlus size={23} />
               <span>جزوه ها</span>
             </button>
+            {remoteHistoryEnabled && recentLibraryOpen && (
+              <RecentLibrary onPreview={(id, name) => setPdfViewerTarget({ page: 1, libraryFile: { id, name } })} />
+            )}
 
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="signal-sidebar-action"
+            >
+              {theme === "dark" ? <Sun size={23} aria-hidden="true" /> : <Moon size={23} aria-hidden="true" />}
+              <span>{theme === "dark" ? "حالت روشن" : "حالت تاریک"}</span>
+            </button>
           </nav>
-
-
-          {activeFileNames.length > 0 && (
-            <div className="mt-4 flex flex-col gap-2">
-              {activeFileNames.map((file, index) => (
-                <button
-                  type="button"
-                  key={`${file}-${index}`}
-                  className="truncate text-right text-xs hover:underline"
-                  title={file}
-                  onClick={() => setPdfViewerTarget({ page: 1 })}
-                >
-                  {file}
-                </button>
-              ))}
-            </div>
-          )}
 
 
           <div className="mt-8 flex min-h-0 flex-1 flex-col">
@@ -252,47 +367,59 @@ export default function ChatContainer() {
               گفت و گو ها
             </h3>
 
-            <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-y-auto">
-              {conversationHistory.map((item) => (
+            <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+              {remoteHistoryEnabled && historyBusy && <p role="status">در حال دریافت تاریخچه…</p>}
+              {remoteHistoryEnabled && !historyBusy && historyError && (
+                <button type="button" className="underline" onClick={() => setHistoryReload((value) => value + 1)}>
+                  دریافت تاریخچه ناموفق بود. تلاش دوباره
+                </button>
+              )}
+              {openHistoryError && <p role="alert">باز کردن گفت‌وگو ناموفق بود. دوباره انتخاب کنید.</p>}
+              {remoteHistoryEnabled && !historyBusy && !historyError && visibleHistory.length === 0 && <p>گفت‌وگویی ثبت نشده.</p>}
+              {(!remoteHistoryEnabled || (!historyBusy && !historyError)) && visibleHistory.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  disabled={isRestoring || isUploading || activeFile?.status === "processing" || activeFile?.status === "uploading"}
+                  disabled={isRestoring || isUploading || isLoading || openingHistory || activeFile?.status === "processing" || activeFile?.status === "uploading"}
                   onClick={() => {
+                    if (item.id === selectedHistoryId) return;
+                    if (remoteHistoryEnabled) {
+                      void selectRemoteHistory(item.id);
+                      return;
+                    }
                     if (!window.matchMedia("(min-width: 48rem)").matches) {
                       setSidebarOpen(false);
                     }
-                    if (item.id === conversationId) return;
                     resetUploadSelection();
-                    followRef.current = true;
+                    setFollowLatest(true);
                     openConversation(item.id);
                   }}
                   className={`signal-history-item w-full shrink-0 truncate text-right hover:opacity-70${
-                    item.id === conversationId ? " font-semibold" : ""
+                    item.id === selectedHistoryId ? " font-semibold" : ""
                   }`}
                   title={item.title}
-                  aria-current={item.id === conversationId ? "page" : undefined}
+                  aria-current={item.id === selectedHistoryId ? "page" : undefined}
                 >
                   {item.title}
                 </button>
               ))}
             </div>
+            {remoteHistoryEnabled && !historyBusy && !historyError && (historyOffset > 0 || nextOffset !== null) && (
+                <nav aria-label="صفحه‌بندی گفت‌وگوها" className="flex shrink-0 justify-between gap-2 pt-3 text-sm">
+                  <button type="button" className="disabled:opacity-40" disabled={!historyOffset}
+                    onClick={() => setHistoryOffset(Math.max(0, historyOffset - 20))}>قبلی</button>
+                  <button type="button" className="disabled:opacity-40" disabled={nextOffset === null}
+                    onClick={() => { if (nextOffset !== null) setHistoryOffset(nextOffset); }}>بعدی</button>
+                </nav>
+            )}
           </div>
 
-          <div className="mt-auto flex items-center justify-start pt-5">
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              className="signal-theme-icon"
-              aria-label={theme === "dark" ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"}
-            >
-              {theme === "dark" ? <Moon size={22} /> : <Sun size={22} />}
-            </button>
-          </div>
-
+          {accountMenu && <div className="signal-sidebar-account">{accountMenu}</div>}
         </aside>
       )}
 
+
+      {!sidebarOpen && accountMenu}
 
       <div className="signal-main relative flex min-w-0 flex-1 flex-col">
 
@@ -355,7 +482,7 @@ export default function ChatContainer() {
             <button
               type="button"
               title="جزوه ها"
-              onClick={() => libraryInputRef.current?.click()}
+              onClick={openLibrary}
               disabled={isUploading || isRestoring}
             >
               <SquarePlus size={24} />
@@ -389,14 +516,15 @@ export default function ChatContainer() {
 
             <div className="flex w-full max-w-[700px] flex-col items-center gap-10">
 
-              <h1 className="signal-welcome-title">
-                سلام! در خدمتم.
+              <h1 className="signal-welcome-title signal-pdf-greeting">
+                <SignalMark />
+                <span>سلام! در خدمتم.</span>
               </h1>
 
               <div className="w-full max-w-[650px]">
                 <ChatInput
                   attachment={!hasUserMessage && (activeFile || selectionError) && (
-                  <div className="signal-composer-attachment">
+                  <div className="signal-pdf-wrapper">
                     <PdfUploadCard
                       file={activeFile}
                       selectionError={selectionError}
@@ -438,7 +566,7 @@ export default function ChatContainer() {
               aria-label="گفتگو"
               onWheel={(event) => {
                 if (event.deltaY < 0) {
-                  followRef.current = false;
+                  setFollowLatest(false);
                 }
 
                 if (event.deltaY > 0) {
@@ -450,7 +578,7 @@ export default function ChatContainer() {
                       container.scrollTop -
                       container.clientHeight < 100
                   ) {
-                    followRef.current = true;
+                    setFollowLatest(true);
                   }
                 }
               }}
@@ -462,6 +590,7 @@ export default function ChatContainer() {
                 <MessageList
                   messages={messages}
                   conversationFileName={activeFile?.name}
+                  conversationFileId={activeFile?.id}
                   onResolve={process.env.NEXT_PUBLIC_CHAT_MODE !== "api" ? handleSend : undefined}
                   resolveDisabled={isLoading || isRestoring || isUploading || !!errorMessage || activeFile?.status !== "ready"}
                   onOpenSourcePage={(page) => setPdfViewerTarget({ page })}
@@ -500,7 +629,7 @@ export default function ChatContainer() {
               <div className="mx-auto w-full max-w-[760px]">
                 <ChatInput
                   attachment={!hasUserMessage && (activeFile || selectionError) && (
-                  <div className="signal-composer-attachment">
+                  <div className="signal-pdf-wrapper">
                     <PdfUploadCard
                       file={activeFile}
                       selectionError={selectionError}
@@ -555,10 +684,12 @@ export default function ChatContainer() {
 
       {pdfViewerTarget && (
         <PdfViewerModal
-          key={pdfViewerTarget.page}
-          fileName={activeFile?.name ?? "PDF"}
+          key={`${pdfViewerTarget.libraryFile?.id ?? "active"}:${pdfViewerTarget.page}`}
+          fileName={pdfViewerTarget.libraryFile?.name ?? activeFile?.name ?? "PDF"}
           initialPage={pdfViewerTarget.page}
-          pdfUrl={previewUrl}
+          pdfSource={pdfViewerTarget.libraryFile && apiBaseUrl
+            ? `${apiBaseUrl}/api/v1/files/${encodeURIComponent(pdfViewerTarget.libraryFile.id)}/content`
+            : pdfSource}
           onClose={closePdfViewer}
           onChooseFile={() => previewInputRef.current?.click()}
         />

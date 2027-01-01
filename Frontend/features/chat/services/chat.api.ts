@@ -121,6 +121,7 @@ function parseCitations(value: unknown): Source[] {
 
     return [{
       section: title,
+      ...(typeof citation.fileId === "string" && citation.fileId ? { fileId: citation.fileId } : {}),
       page: validPage,
       ...(quote ? { quote } : {}),
     }];
@@ -176,6 +177,10 @@ function parseChatResponse(
     typeof assistant.content !== "string"
   ) {
     throw new Error("پاسخ سرویس چت با قرارداد پیشنهادی API-04 مطابقت ندارد.");
+  }
+
+  if (!assistant.content.trim()) {
+    throw new Error("سرویس چت پاسخ قابل‌نمایشی برنگرداند. لطفاً دوباره تلاش کنید.");
   }
 
   return {

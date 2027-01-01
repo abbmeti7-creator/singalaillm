@@ -24,6 +24,7 @@ export function UserMessage({
         <div
           className="
             min-w-0
+            max-w-full
             rounded-[28px]
             border-2
             border-[var(--accent)]
@@ -37,7 +38,7 @@ export function UserMessage({
             dir="auto"
             className="
               whitespace-pre-wrap
-              break-words
+              [overflow-wrap:anywhere]
               text-right
               text-[15px]
               leading-7
