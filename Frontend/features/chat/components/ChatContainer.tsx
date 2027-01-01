@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useState, useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 
 import {
@@ -106,30 +106,37 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   const [openingHistory, setOpeningHistory] = useState(false);
   const [openHistoryError, setOpenHistoryError] = useState(false);
   const openRequest = useRef<AbortController | null>(null);
+  const restoreRequest = useRef<AbortController | null>(null);
   useEffect(() => () => openRequest.current?.abort(), []);
   useEffect(() => {
     if (!remoteHistoryEnabled || !sidebarOpen) return;
     const controller = new AbortController();
-    setHistoryBusy(true);
-    setHistoryError(false);
-    listConversationHistory({ offset: historyOffset, signal: controller.signal }).then(
-      (page) => {
-        if (controller.signal.aborted) return;
-        setServerHistory(page.conversations);
-        setNextOffset(page.nextOffset);
-        setHistoryBusy(false);
-      },
-      () => {
-        if (controller.signal.aborted) return;
-        setHistoryError(true);
-        setHistoryBusy(false);
-      },
-    );
-    return () => controller.abort();
+    const start = window.setTimeout(() => {
+      setHistoryBusy(true);
+      setHistoryError(false);
+      void listConversationHistory({ offset: historyOffset, signal: controller.signal }).then(
+        (page) => {
+          if (controller.signal.aborted) return;
+          setServerHistory(page.conversations);
+          setNextOffset(page.nextOffset);
+          setHistoryBusy(false);
+        },
+        () => {
+          if (controller.signal.aborted) return;
+          setHistoryError(true);
+          setHistoryBusy(false);
+        },
+      );
+    }, 0);
+    return () => {
+      window.clearTimeout(start);
+      controller.abort();
+    };
   }, [remoteHistoryEnabled, sidebarOpen, historyOffset, historyReload, remoteConversationId]);
 
   async function selectRemoteHistory(id: string) {
     if (openRequest.current) return;
+    restoreRequest.current?.abort();
     const controller = new AbortController();
     openRequest.current = controller;
     setOpeningHistory(true);
@@ -138,7 +145,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
       await openRemoteConversation(id, controller.signal);
       resetUploadSelection();
       setPdfViewerTarget(null);
-      followRef.current = true;
+      setFollowLatest(true);
       if (!window.matchMedia("(min-width: 48rem)").matches) setSidebarOpen(false);
     } catch {
       if (!controller.signal.aborted) setOpenHistoryError(true);
@@ -147,6 +154,39 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
       if (!controller.signal.aborted) setOpeningHistory(false);
     }
   }
+
+  const restoreConversationFromUrl = useEffectEvent(async (id: string, signal: AbortSignal) => {
+    try {
+      await openRemoteConversation(id, signal);
+    } catch {
+      if (!signal.aborted) setOpenHistoryError(true);
+    }
+  });
+
+  useEffect(() => {
+    if (!remoteHistoryEnabled) return;
+    const id = new URLSearchParams(window.location.search).get("conversation");
+    if (!id) return;
+    const controller = new AbortController();
+    restoreRequest.current = controller;
+    const start = window.setTimeout(() => {
+      if (!controller.signal.aborted) void restoreConversationFromUrl(id, controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(start);
+      controller.abort();
+    };
+  }, [remoteHistoryEnabled]);
+
+  const previousRemoteId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!remoteHistoryEnabled || (!remoteConversationId && !previousRemoteId.current)) return;
+    previousRemoteId.current = remoteConversationId;
+    const url = new URL(window.location.href);
+    if (remoteConversationId) url.searchParams.set("conversation", remoteConversationId);
+    else url.searchParams.delete("conversation");
+    window.history.replaceState(null, "", url);
+  }, [remoteHistoryEnabled, remoteConversationId]);
 
   const visibleHistory = remoteHistoryEnabled
     ? serverHistory.map((item) => ({ id: item.conversationId, title: item.title ?? item.fileName }))
@@ -181,7 +221,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
 
   const libraryInputRef = useRef<HTMLInputElement | null>(null);
   const previewInputRef = useRef<HTMLInputElement | null>(null);
-  const followRef = useRef(true);
+  const [followLatest, setFollowLatest] = useState(true);
 
   function handlePreviewFileSelection(
     event: ChangeEvent<HTMLInputElement>
@@ -192,7 +232,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   }
 
   useEffect(() => {
-    if (!followRef.current) return;
+    if (!followLatest) return;
 
     const frame = requestAnimationFrame(() => {
       const container = chatRef.current;
@@ -204,14 +244,20 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [messages, isLoading, errorMessage]);
+  }, [messages, isLoading, errorMessage, followLatest]);
 
   function handleNewChat() {
+    restoreRequest.current?.abort();
+    if (remoteHistoryEnabled) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("conversation");
+      window.history.replaceState(null, "", url);
+    }
     resetUploadSelection();
     reset();
     setPdfViewerTarget(null);
     setSidebarOpen(false);
-    followRef.current = true;
+    setFollowLatest(true);
   }
 
   function handleLibrarySelection(
@@ -221,7 +267,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
 
     if (file) {
       void selectFile(file);
-      followRef.current = true;
+      setFollowLatest(true);
 
       if (!window.matchMedia("(min-width: 48rem)").matches) {
         setSidebarOpen(false);
@@ -234,7 +280,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   function handleSend(content: string): boolean {
     if (!send(content)) return false;
     setEditDraft(null);
-    followRef.current = true;
+    setFollowLatest(true);
     return true;
   }
 
@@ -245,7 +291,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
   }
 
   function handleRetry() {
-    followRef.current = true;
+    setFollowLatest(true);
     retry();
   }
 
@@ -345,7 +391,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
                       setSidebarOpen(false);
                     }
                     resetUploadSelection();
-                    followRef.current = true;
+                    setFollowLatest(true);
                     openConversation(item.id);
                   }}
                   className={`signal-history-item w-full shrink-0 truncate text-right hover:opacity-70${
@@ -520,7 +566,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
               aria-label="گفتگو"
               onWheel={(event) => {
                 if (event.deltaY < 0) {
-                  followRef.current = false;
+                  setFollowLatest(false);
                 }
 
                 if (event.deltaY > 0) {
@@ -532,7 +578,7 @@ export default function ChatContainer({ accountMenu }: { accountMenu?: ReactNode
                       container.scrollTop -
                       container.clientHeight < 100
                   ) {
-                    followRef.current = true;
+                    setFollowLatest(true);
                   }
                 }
               }}
